@@ -1,0 +1,17 @@
+All four members should execute:
+#git status
+
+
+
+Check the remote connection:
+#git remote -v
+
+You should see:
+origin  https://github.com/username/TeamProject.git (fetch)
+origin  https://github.com/username/TeamProject.git (push)
+
+
+
+git add .
+git commit -m "feat: add authentication module"
+git push
