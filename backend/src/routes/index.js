@@ -1,0 +1,54 @@
+'use strict';
+const express = require('express');
+const mongoose = require('mongoose');
+const config = require('../config/env');
+const tenantContext = require('../middleware/tenantContext');
+const { authenticate, requirePermission } = require('../middleware/auth');
+const { createRateLimiter } = require('../middleware/rateLimit');
+const asyncHandler = require('../utils/asyncHandler');
+const users = require('../controllers/users.controller');
+const companies = require('../controllers/companies.controller');
+const auth = require('../controllers/auth.controller');
+const roles = require('../controllers/roles.controller');
+
+const router = express.Router();
+
+const registerLimiter = createRateLimiter({
+  windowMs: config.rateLimitWindowMs,
+  max: config.rateLimitRegisterMax,
+  keyPrefix: 'register',
+});
+
+const loginLimiter = createRateLimiter({
+  windowMs: config.rateLimitWindowMs,
+  max: config.rateLimitLoginMax,
+  keyPrefix: 'login',
+});
+
+// Public, tenant-agnostic.
+router.get('/health', (req, res) => {
+  let db = 'disconnected';
+  try {
+    const { getMasterConnection } = require('../db/masterConnection');
+    db = getMasterConnection().readyState === mongoose.STATES.connected ? 'connected' : 'disconnected';
+  } catch { /* not connected */ }
+  res.status(db === 'connected' ? 200 : 503).json({ success: db === 'connected', data: { status: db === 'connected' ? 'ok' : 'degraded', database: db } });
+});
+
+// Platform-level (no tenant context): creates a new tenant. Gated by ALLOW_TENANT_PROVISIONING.
+router.post('/companies/register', registerLimiter, asyncHandler(companies.registerCompany));
+
+// Everything below requires a resolved, active tenant.
+router.get('/tenant', tenantContext, (req, res) => res.json({ success: true, data: req.tenant }));
+router.post('/auth/login', tenantContext, loginLimiter, asyncHandler(auth.login));
+router.get('/auth/me', tenantContext, authenticate, auth.me);
+
+router.get('/users', tenantContext, authenticate, requirePermission('users.read'), asyncHandler(users.listUsers));
+router.post('/users', tenantContext, authenticate, requirePermission('users.create'), asyncHandler(users.createUser));
+router.get('/users/:id', tenantContext, authenticate, requirePermission('users.read'), asyncHandler(users.getUser));
+
+router.get('/roles', tenantContext, authenticate, requirePermission('roles.read'), asyncHandler(roles.listRoles));
+router.post('/roles', tenantContext, authenticate, requirePermission('roles.manage'), asyncHandler(roles.createRole));
+router.patch('/roles/:name', tenantContext, authenticate, requirePermission('roles.manage'), asyncHandler(roles.updateRole));
+
+module.exports = router;
