@@ -4,9 +4,9 @@ A multi-tenant B2B SaaS backend API built with Node.js, Express, and MongoDB/Mon
 
 ## Technology Stack
 
-- **Runtime**: Node.js >= 20 (see `.nvmrc`)
+- **Runtime**: Node.js >= 20
 - **Framework**: Express 4
-- **Database**: MongoDB + Mongoose 8
+- **Database**: MongoDB + Mongoose 9
 - **Testing**: Jest 30 + Supertest 7
 
 ## Folder Structure

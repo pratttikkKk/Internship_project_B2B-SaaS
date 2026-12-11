@@ -7,7 +7,7 @@ the master database (`tenantos_master.tenants`) and then routed to that tenant's
 (`tenant_<slug>`).
 
 ## Requirements
-- Node.js ≥ 20 (tested on 22)
+- Node.js >= 20
 - MongoDB running locally at `mongodb://127.0.0.1:27017`
 
 ## Setup
@@ -36,7 +36,9 @@ In production it is always ignored.
 
 ## Tests
 ```bash
-npm test
+npm test                 # all tests (unit + integration)
+npm run test:unit        # unit tests only (no database required)
+npm run test:integration # integration tests (requires local MongoDB)
 ```
 The tests create throwaway `tenantos_test_master` and `tenant_test-*` databases and drop them afterwards.
 One test suite reads the real `tenantos_master` without writing to it, to confirm that Company A and Company B
