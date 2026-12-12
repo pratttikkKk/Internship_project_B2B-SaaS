@@ -61,4 +61,14 @@ function clearTenantConnections() {
   stats.reused = 0;
 }
 
-module.exports = { getTenantConnection, getStats, clearTenantConnections };
+function removeTenantConnection(dbName) {
+  return cache.delete(dbName);
+}
+
+
+module.exports = {
+  getTenantConnection,
+  getStats,
+  clearTenantConnections,
+  removeTenantConnection,
+};
