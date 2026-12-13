@@ -1,0 +1,13 @@
+{
+  "name": "internship-project-b2b-saas",
+  "private": true,
+  "description": "TenantOS — Multi-Tenant B2B SaaS (Frontend & Future Backend)",
+  "scripts": {
+    "setup": "npm --prefix frontend ci",
+    "install:frontend": "npm --prefix frontend install",
+    "dev": "npm --prefix frontend run dev",
+    "build": "npm --prefix frontend run build",
+    "lint": "npm --prefix frontend run lint",
+    "preview": "npm --prefix frontend run preview"
+  }
+}
