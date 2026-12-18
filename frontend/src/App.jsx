@@ -5,10 +5,12 @@ import {
   Navigate,
 } from "react-router-dom";
 
+import { TenantAuthProvider } from "./context/TenantAuthContext";
 import Login from "./pages/Login";
 import Dashboard from "./pages/Dashboard";
 import Tenants from "./pages/Tenants";
 import Users from "./pages/Users";
+import Roles from "./pages/Roles";
 import Projects from "./pages/Projects";
 import Analytics from "./pages/Analytics";
 import Settings from "./pages/Settings";
@@ -17,42 +19,57 @@ import ProtectedRoute from "./components/ProtectedRoute";
 function App() {
   return (
     <BrowserRouter>
-      <Routes>
-        <Route path="/" element={<Login />} />
-        <Route path="/login" element={<Login />} />
+      <TenantAuthProvider>
+        <Routes>
+          <Route path="/" element={<Login />} />
+          <Route path="/login" element={<Login />} />
 
-        <Route
-          path="/dashboard"
-          element={<ProtectedRoute><Dashboard /></ProtectedRoute>}
-        />
+          <Route
+            path="/dashboard"
+            element={<ProtectedRoute><Dashboard /></ProtectedRoute>}
+          />
 
-        <Route
-          path="/tenants"
-          element={<ProtectedRoute><Tenants /></ProtectedRoute>}
-        />
+          <Route
+            path="/tenants"
+            element={<ProtectedRoute><Tenants /></ProtectedRoute>}
+          />
 
-        <Route
-          path="/users"
-          element={<ProtectedRoute><Users /></ProtectedRoute>}
-        />
+          <Route
+            path="/users"
+            element={
+              <ProtectedRoute requiredPermission="users.read">
+                <Users />
+              </ProtectedRoute>
+            }
+          />
 
-        <Route
-          path="/projects"
-          element={<ProtectedRoute><Projects /></ProtectedRoute>}
-        />
+          <Route
+            path="/roles"
+            element={
+              <ProtectedRoute requiredPermission="roles.read">
+                <Roles />
+              </ProtectedRoute>
+            }
+          />
 
-        <Route
-          path="/analytics"
-          element={<ProtectedRoute><Analytics /></ProtectedRoute>}
-        />
+          <Route
+            path="/projects"
+            element={<ProtectedRoute><Projects /></ProtectedRoute>}
+          />
 
-        <Route
-          path="/settings"
-          element={<ProtectedRoute><Settings /></ProtectedRoute>}
-        />
+          <Route
+            path="/analytics"
+            element={<ProtectedRoute><Analytics /></ProtectedRoute>}
+          />
 
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
+          <Route
+            path="/settings"
+            element={<ProtectedRoute><Settings /></ProtectedRoute>}
+          />
+
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </TenantAuthProvider>
     </BrowserRouter>
   );
 }

@@ -1,33 +1,37 @@
 import React from "react";
 import { NavLink } from "react-router-dom";
+import { useTenantAuth } from "../context/TenantAuthContext";
 
 function Sidebar() {
+  const { tenant, hasPermission } = useTenantAuth();
+
   const menuItems = [
-    { name: "Dashboard", path: "/dashboard", icon: "▦" },
-    { name: "Tenants", path: "/tenants", icon: "▣" },
-    { name: "Users", path: "/users", icon: "♙" },
-    { name: "Projects", path: "/projects", icon: "▤" },
-    { name: "Analytics", path: "/analytics", icon: "▥" },
-    { name: "Settings", path: "/settings", icon: "⚙" },
-  ];
+    { name: "Dashboard", path: "/dashboard", icon: "▦", show: true },
+    { name: "Workspace", path: "/tenants", icon: "▣", show: true },
+    { name: "Users", path: "/users", icon: "♙", show: hasPermission("users.read") },
+    { name: "Roles & RBAC", path: "/roles", icon: "🛡", show: hasPermission("roles.read") },
+    { name: "Projects", path: "/projects", icon: "▤", show: true },
+    { name: "Analytics", path: "/analytics", icon: "▥", show: true },
+    { name: "Settings", path: "/settings", icon: "⚙", show: true },
+  ].filter((item) => item.show);
 
   return (
     <aside className="tenant-sidebar">
       <style>{`
         .tenant-sidebar {
-  width: 250px;
-  height: 100vh;
-  min-height: 100vh;
-  background: linear-gradient(180deg, #21194b, #171235);
-  color: white;
-  padding: 25px 18px;
-  box-sizing: border-box;
-  flex-shrink: 0;
-  font-family: Arial, sans-serif;
-  position: sticky;
-  top: 0;
-  overflow-y: auto;
-}
+          width: 250px;
+          height: 100vh;
+          min-height: 100vh;
+          background: linear-gradient(180deg, #21194b, #171235);
+          color: white;
+          padding: 25px 18px;
+          box-sizing: border-box;
+          flex-shrink: 0;
+          font-family: Arial, sans-serif;
+          position: sticky;
+          top: 0;
+          overflow-y: auto;
+        }
         .sidebar-brand {
           display: flex;
           align-items: center;
@@ -46,12 +50,15 @@ function Sidebar() {
           justify-content: center;
           font-size: 25px;
           font-weight: bold;
+          flex-shrink: 0;
         }
 
         .sidebar-brand h2 {
           margin: 0;
-          font-size: 23px;
+          font-size: 20px;
           letter-spacing: 0.3px;
+          color: white;
+          overflow-wrap: anywhere;
         }
 
         .sidebar-label {
@@ -95,7 +102,7 @@ function Sidebar() {
         }
 
         .sidebar-footer {
-          margin-top: 55px;
+          margin-top: 40px;
           padding: 15px;
           border: 1px solid #ffffff20;
           border-radius: 12px;
@@ -112,8 +119,13 @@ function Sidebar() {
       `}</style>
 
       <div className="sidebar-brand">
-        <div className="sidebar-brand-icon">◈</div>
-        <h2>TenantOS</h2>
+        <div
+          className="sidebar-brand-icon"
+          style={tenant?.primaryColor ? { background: tenant.primaryColor } : undefined}
+        >
+          ◈
+        </div>
+        <h2>{tenant?.logo || "TenantOS"}</h2>
       </div>
 
       <p className="sidebar-label">MAIN MENU</p>
@@ -134,11 +146,11 @@ function Sidebar() {
       </nav>
 
       <div className="sidebar-footer">
-        <strong>TenantOS Platform</strong>
+        <strong>{tenant?.name || "TenantOS Platform"}</strong>
         <br />
-        Multi-Tenant Management
+        Slug: <code>{tenant?.slug || "root"}</code>
         <br />
-        <span>Version 1.0.0</span>
+        <span>Isolated DB Active</span>
       </div>
     </aside>
   );

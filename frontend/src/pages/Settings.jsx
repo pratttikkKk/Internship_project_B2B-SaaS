@@ -1,22 +1,33 @@
 import React, { useState, useEffect } from "react";
 import DashboardLayout from "../components/DashboardLayout";
+import { useTenantAuth } from "../context/TenantAuthContext";
+import { api } from "../services/api";
 
 function Settings() {
+  const { tenant, user } = useTenantAuth();
   const [activeTab, setActiveTab] = useState("Profile");
+  const [health, setHealth] = useState(null);
 
   const [profile, setProfile] = useState({
-    name: "Admin User",
-    email: "admin@tenantos.com",
-    role: "Platform Administrator",
-    phone: "+91 98765 43210",
+    name: user?.name || "Workspace User",
+    email: user?.email || "",
+    role: user?.role || "member",
+    phone: "",
   });
 
   const [workspace, setWorkspace] = useState({
-    name: "TenantOS Platform",
-    email: "support@tenantos.com",
+    name: tenant?.name || "TenantOS Workspace",
+    email: tenant?.companyDetails?.email || `support@${tenant?.slug || "tenantos"}.com`,
     timezone: "Asia/Kolkata",
     language: "English",
   });
+
+  useEffect(() => {
+    api
+      .getHealth()
+      .then((res) => setHealth(res.data))
+      .catch(() => setHealth({ status: "degraded", database: "disconnected" }));
+  }, []);
 
   const [notifications, setNotifications] = useState({
     email: true,
@@ -227,9 +238,10 @@ useEffect(() => {
               background: "#f8f6fc",
               borderRadius: "11px",
             }}>
-              <strong>Workspace ID</strong>
+              <strong>Workspace ID &amp; Slug</strong>
               <p style={{ color: "#817b91", marginBottom: 0, fontSize: "13px" }}>
-                TENANTOS-PLATFORM-001
+                {tenant?.id} · <code>{tenant?.slug}</code> · API:{" "}
+                {health ? `${health.status} (${health.database})` : "checking..."}
               </p>
             </div>
           </div>
@@ -520,8 +532,7 @@ useEffect(() => {
           fontSize: "12px",
           marginTop: "18px",
         }}>
-          Settings are currently managed in frontend demo state.
-          Permanent storage and real security controls require backend integration.
+          Profile, workspace ID, and API health reflect your live authenticated session ({user?.email} · {tenant?.slug}).
         </p>
       </div>
 

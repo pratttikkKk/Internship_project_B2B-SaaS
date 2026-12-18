@@ -1,11 +1,42 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import DashboardLayout from "../components/DashboardLayout";
-import { getTenantFromHostname } from "../services/tenantservice";
+import { useTenantAuth } from "../context/TenantAuthContext";
+import { api } from "../services/api";
 
 function Dashboard() {
   const navigate = useNavigate();
+  const { hostInfo, tenant, token, user, hasPermission } = useTenantAuth();
+  const [userCount, setUserCount] = useState(null);
+  const [activeUserCount, setActiveUserCount] = useState(null);
+  const [roleCount, setRoleCount] = useState(null);
   const [revenuePeriod, setRevenuePeriod] = useState("Last 8 months");
+
+  useEffect(() => {
+    let active = true;
+    if (hasPermission("users.read")) {
+      api
+        .listUsers(hostInfo, token, { limit: 100, skip: 0 })
+        .then((res) => {
+          if (!active) return;
+          const items = res.data || [];
+          setUserCount(res.meta?.total ?? items.length);
+          setActiveUserCount(items.filter((u) => u.status === "active").length);
+        })
+        .catch(() => {});
+    }
+    if (hasPermission("roles.read")) {
+      api
+        .listRoles(hostInfo, token)
+        .then((res) => {
+          if (active) setRoleCount((res.data || []).length);
+        })
+        .catch(() => {});
+    }
+    return () => {
+      active = false;
+    };
+  }, [hostInfo, token, hasPermission]);
   const revenueDatasets = {
   "Last 30 days": [
     { month: "Day 1", value: 35, amount: "$120" },
@@ -64,7 +95,8 @@ const formatRevenue = (amount) =>
     maximumFractionDigits: 0
   });
 
-  const tenant = getTenantFromHostname();
+  const maxUsers = tenant?.subscription?.maxUsers || 100;
+  const capacityRatio = userCount !== null ? Math.min(100, Math.round((userCount / maxUsers) * 100)) : 0;
 
   return (
     <DashboardLayout>
@@ -114,7 +146,7 @@ const formatRevenue = (amount) =>
       margin: "18px 0 8px",
       fontWeight: "700"
     }}>
-      Welcome back, Admin! 👋
+      Welcome back, {user?.name || "User"}! 👋
     </h1>
 
     <p style={{
@@ -123,8 +155,8 @@ const formatRevenue = (amount) =>
       margin: 0,
       lineHeight: 1.7
     }}>
-      Here's your workspace overview for today.
-      Manage your teams, tenants and projects in one place.
+      Signed in as <strong style={{ textTransform: "capitalize" }}>{user?.role}</strong>.
+      Manage your isolated tenant workspace, users, and permissions in one place.
     </p>
 
     <p style={{
@@ -133,7 +165,7 @@ const formatRevenue = (amount) =>
       marginTop: "17px",
       fontWeight: "600"
     }}>
-      Current Workspace: {tenant.name}
+      Current Workspace: {tenant?.name} ({tenant?.slug})
     </p>
   </div>
 
@@ -195,10 +227,10 @@ const formatRevenue = (amount) =>
   marginBottom: "24px"
 }}>
   {[
-    { title: "Total Users", value: "1,248", change: "+12.8%", icon: "👥", note: "Compared to last month", color: "#eeeaff", trend: "↗", chart: [25, 40, 32, 55, 45, 70, 85] },
-{ title: "Active Tenants", value: "24", change: "+8.2%", icon: "🏢", note: "Across the platform", color: "#e6f7f0", trend: "↗", chart: [30, 45, 40, 65, 55, 75, 90] },
-{ title: "Total Projects", value: "86", change: "+16.4%", icon: "📁", note: "Projects created", color: "#fff2df", trend: "↗", chart: [20, 35, 30, 60, 50, 75, 95] },
-{ title: "Monthly Revenue", value: "$24.8K", change: "+10.5%", icon: "💰", note: "Revenue overview", color: "#e9f1ff", trend: "↗", chart: [25, 35, 45, 40, 65, 75, 90] }
+    { title: "Tenant Users", value: userCount !== null ? String(userCount) : "—", change: activeUserCount !== null ? `${activeUserCount} active` : "Live DB", icon: "👥", note: "In isolated tenant DB", color: "#eeeaff", trend: "●", chart: [25, 40, 32, 55, 45, 70, 85] },
+    { title: "Workspace Status", value: tenant?.status ? tenant.status.toUpperCase() : "ACTIVE", change: tenant?.slug || "", icon: "🏢", note: "Master DB resolved", color: "#e6f7f0", trend: "✓", chart: [30, 45, 40, 65, 55, 75, 90] },
+    { title: "Tenant Roles", value: roleCount !== null ? String(roleCount) : "—", change: user?.role || "member", icon: "🛡️", note: "RBAC roles configured", color: "#fff2df", trend: "●", chart: [20, 35, 30, 60, 50, 75, 95] },
+    { title: "Monthly Revenue", value: "$24.8K", change: "+10.5%", icon: "💰", note: "Sample chart metric", color: "#e9f1ff", trend: "↗", chart: [25, 35, 45, 40, 65, 75, 90] }
   ].map((item) => (
     <div key={item.title} style={{
       background: "#ffffff",
@@ -531,7 +563,7 @@ const formatRevenue = (amount) =>
       flexShrink: 0,
       borderRadius: "15px",
       background: "linear-gradient(135deg, #eeeaff, #dcd3ff)",
-      color: tenant.primaryColor,
+      color: tenant?.primaryColor || "#6338d6",
       display: "flex",
       alignItems: "center",
       justifyContent: "center",
@@ -548,14 +580,14 @@ const formatRevenue = (amount) =>
         margin: 0,
         overflowWrap: "anywhere"
       }}>
-        {tenant.name}
+        {tenant?.name}
       </h3>
       <p style={{
         color: "#89839e",
         fontSize: "12px",
         marginTop: "5px"
       }}>
-        {tenant.description}
+        {tenant?.description}
       </p>
     </div>
   </div>
@@ -574,9 +606,10 @@ const formatRevenue = (amount) =>
       background: "#f1edff",
       padding: "6px 11px",
       borderRadius: "7px",
-      fontSize: "11px"
+      fontSize: "11px",
+      textTransform: "capitalize"
     }}>
-      Professional
+      {tenant?.subscription?.plan || "Standard"}
     </strong>
   </div>
 
@@ -592,17 +625,17 @@ const formatRevenue = (amount) =>
       borderRadius: "11px"
     }}>
       <small style={{ color: "#89839e", fontSize: "11px" }}>
-        TOTAL USERS
+        TENANT USERS
       </small>
       <h3 style={{
         color: "#21194b",
         fontSize: "23px",
         margin: "8px 0 3px"
       }}>
-        248
+        {userCount !== null ? userCount : "—"}
       </h3>
       <small style={{ color: "#159b72", fontSize: "10px" }}>
-        ↑ 12.5% growth
+        ● Live MongoDB count
       </small>
     </div>
 
@@ -612,17 +645,17 @@ const formatRevenue = (amount) =>
       borderRadius: "11px"
     }}>
       <small style={{ color: "#89839e", fontSize: "11px" }}>
-        PROJECTS
+        PERMISSIONS
       </small>
       <h3 style={{
         color: "#21194b",
         fontSize: "23px",
         margin: "8px 0 3px"
       }}>
-        18
+        {user?.permissions?.length || 0}
       </h3>
       <small style={{ color: "#89839e", fontSize: "10px" }}>
-        Workspace projects
+        Granted to your role
       </small>
     </div>
   </div>
@@ -637,7 +670,7 @@ const formatRevenue = (amount) =>
         User Capacity
       </strong>
       <span style={{ color: "#6338d6", fontSize: "12px", fontWeight: "bold" }}>
-        248 / 300
+        {userCount !== null ? userCount : "—"} / {maxUsers}
       </span>
     </div>
 
@@ -649,7 +682,7 @@ const formatRevenue = (amount) =>
       overflow: "hidden"
     }}>
       <div style={{
-        width: "82.7%",
+        width: `${capacityRatio}%`,
         height: "100%",
         background: "linear-gradient(90deg, #a78bfa, #6338d6)",
         borderRadius: "20px"
@@ -673,7 +706,7 @@ const formatRevenue = (amount) =>
       margin: "6px 0 0",
       overflowWrap: "anywhere"
     }}>
-      {tenant.id}
+      {tenant?.id}
     </p>
   </div>
 

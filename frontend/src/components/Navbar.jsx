@@ -1,11 +1,21 @@
 import React from "react";
 import { useNavigate } from "react-router-dom";
+import { useTenantAuth } from "../context/TenantAuthContext";
+
+function getInitials(name) {
+  const parts = String(name || "User").trim().split(/\s+/);
+  return parts
+    .slice(0, 2)
+    .map((p) => p[0]?.toUpperCase() || "")
+    .join("");
+}
 
 function Navbar() {
   const navigate = useNavigate();
+  const { tenant, user, logout } = useTenantAuth();
 
   function handleLogout() {
-    localStorage.removeItem("isAuthenticated");
+    logout();
     navigate("/");
   }
 
@@ -39,42 +49,10 @@ function Navbar() {
           margin-top: 5px;
         }
 
-        .navbar-search {
-          width: 260px;
-          padding: 12px 15px;
-          border: 1px solid var(--border-color);
-          background: var(--app-bg);
-          color: var(--text-color);
-          border-radius: 10px;
-          outline: none;
-          font-size: 13px;
-        }
-
-        .navbar-search:focus {
-          border-color: #8055ed;
-        }
-
         .navbar-right {
           display: flex;
           align-items: center;
           gap: 17px;
-        }
-
-        .navbar-notification {
-          position: relative;
-          font-size: 22px;
-          cursor: pointer;
-        }
-
-        .notification-dot {
-          position: absolute;
-          top: 0;
-          right: 0;
-          width: 8px;
-          height: 8px;
-          background: #ef4444;
-          border: 2px solid var(--card-bg);
-          border-radius: 50%;
         }
 
         .navbar-avatar {
@@ -97,6 +75,7 @@ function Navbar() {
 
         .navbar-admin small {
           color: var(--secondary-text, #89839e);
+          text-transform: capitalize;
         }
 
         .navbar-logout {
@@ -113,12 +92,6 @@ function Navbar() {
         .navbar-logout:hover {
           background: #6338d6;
           color: white;
-        }
-
-        @media (max-width: 850px) {
-          .navbar-search {
-            display: none;
-          }
         }
 
         @media (max-width: 600px) {
@@ -150,31 +123,24 @@ function Navbar() {
 
       <header className="navbar">
         <div className="navbar-heading">
-          <h3>Dashboard Overview</h3>
+          <h3>{tenant?.name || "TenantOS"} Workspace</h3>
           <small className="navbar-subtitle">
-            Welcome back! Here's what's happening today.
+            Subdomain: {tenant?.slug ? `${tenant.slug}.localhost` : window.location.host}
           </small>
         </div>
 
-        <input
-          className="navbar-search"
-          type="search"
-          placeholder="⌕  Search anything..."
-          aria-label="Search"
-        />
-
         <div className="navbar-right">
-          <div className="navbar-notification" title="Notifications">
-            🔔
-            <span className="notification-dot"></span>
+          <div
+            className="navbar-avatar"
+            style={tenant?.primaryColor ? { background: tenant.primaryColor } : undefined}
+          >
+            {getInitials(user?.name)}
           </div>
 
-          <div className="navbar-avatar">RC</div>
-
           <div className="navbar-admin">
-            <strong>Admin</strong>
+            <strong>{user?.name || "User"}</strong>
             <br />
-            <small>Administrator</small>
+            <small>{user?.role || "member"}</small>
           </div>
 
           <button className="navbar-logout" onClick={handleLogout}>
