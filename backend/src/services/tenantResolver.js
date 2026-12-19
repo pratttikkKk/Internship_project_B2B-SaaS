@@ -12,11 +12,23 @@ const { isValidSlug, isValidTenantDbName } = require('../utils/tenantNaming');
  * the `X-Tenant-Slug` header. Body and query parameters are never consulted.
  */
 function extractSlug(req) {
+  const fromHost = extractSlugFromHost(req);
   if (config.allowDevTenantHeader) {
     const headerSlug = req.get(config.devTenantHeader);
-    if (headerSlug !== undefined) return { slug: String(headerSlug).trim().toLowerCase(), source: 'dev-header' };
+    if (headerSlug !== undefined) {
+      const slug = String(headerSlug).trim().toLowerCase();
+      // The dev header may select a tenant only on a tenant-less host; it must never
+      // silently override a different tenant named by the hostname.
+      if (fromHost.slug && fromHost.slug !== slug) {
+        throw new AppError(400, 'TENANT_CONFLICT', 'Tenant header does not match the request hostname');
+      }
+      return { slug, source: 'dev-header' };
+    }
   }
+  return fromHost;
+}
 
+function extractSlugFromHost(req) {
   const host = (req.hostname || '').toLowerCase();
   const suffixes = [`.${config.baseDomain}`];
   if (config.nodeEnv !== 'production') suffixes.push('.localhost');
