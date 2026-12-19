@@ -269,7 +269,7 @@ function Users() {
                   type="submit"
                   disabled={createSubmitting}
                   style={{
-                    background: "#6338d6",
+                    background: "var(--tenant-primary)",
                     color: "white",
                     border: "none",
                     padding: "11px 20px",
@@ -285,7 +285,7 @@ function Users() {
                   onClick={() => setShowAddForm(false)}
                   style={{
                     background: "#f1ebff",
-                    color: "#6338d6",
+                    color: "var(--tenant-primary)",
                     border: "none",
                     padding: "11px 20px",
                     borderRadius: "8px",
@@ -329,7 +329,7 @@ function Users() {
             <span
               style={{
                 background: "#f1ebff",
-                color: "#6338d6",
+                color: "var(--tenant-primary)",
                 padding: "8px 13px",
                 borderRadius: "8px",
                 fontSize: "13px",
@@ -445,7 +445,7 @@ function Users() {
                       style={{
                         border: "1px solid #e4dcf8",
                         background: "white",
-                        color: "#6338d6",
+                        color: "var(--tenant-primary)",
                         padding: "7px 12px",
                         borderRadius: "7px",
                         cursor: "pointer",
@@ -500,7 +500,7 @@ function Users() {
                   style={{
                     border: "none",
                     background: "#f1ebff",
-                    color: "#6338d6",
+                    color: "var(--tenant-primary)",
                     padding: "8px 12px",
                     borderRadius: "8px",
                     cursor: "pointer",
@@ -543,7 +543,7 @@ function Users() {
                   padding: "12px",
                   border: "none",
                   borderRadius: "10px",
-                  background: "#6338d6",
+                  background: "var(--tenant-primary)",
                   color: "white",
                   fontWeight: "bold",
                   cursor: "pointer",

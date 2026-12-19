@@ -99,7 +99,7 @@ function Analytics() {
           marginBottom: "23px",
         }}>
           {[
-            { title: "Total Revenue", value: formatMoney(totalRevenue), change: "+12.8%", icon: "💰", color: "#6338d6" },
+            { title: "Total Revenue", value: formatMoney(totalRevenue), change: "+12.8%", icon: "💰", color: "var(--tenant-primary)" },
             { title: "Total Users", value: "1,248", change: "+8.5%", icon: "👥", color: "#0d9488" },
             { title: "Active Tenants", value: "24", change: "+6.2%", icon: "🏢", color: "#2563eb" },
             { title: "Total Projects", value: "86", change: "+16.4%", icon: "📁", color: "#d97706" },
@@ -197,7 +197,7 @@ function Analytics() {
                     {value >= 1000 ? `$${(value / 1000).toFixed(1)}k` : `$${value}`}
                   </span>
                   <div style={{
-                    ...chartBar(value, maxRevenue, "linear-gradient(180deg,#9675f4,#6338d6)"),
+                    ...chartBar(value, maxRevenue, "var(--tenant-primary)"),
                     maxWidth: "45px",
                     minHeight: "5px",
                   }} />
@@ -266,7 +266,7 @@ function Analytics() {
             </p>
 
             {[
-              { name: "Enterprise", count: 10, percent: 42, color: "#6338d6" },
+              { name: "Enterprise", count: 10, percent: 42, color: "var(--tenant-primary)" },
               { name: "Professional", count: 9, percent: 38, color: "#0d9488" },
               { name: "Starter", count: 5, percent: 20, color: "#e59a25" },
             ].map((item) => (
@@ -304,7 +304,7 @@ function Analytics() {
 
             {[
               { name: "Server Uptime", value: "99.9%", width: "99.9%", color: "#16a34a" },
-              { name: "User Engagement", value: "86%", width: "86%", color: "#6338d6" },
+              { name: "User Engagement", value: "86%", width: "86%", color: "var(--tenant-primary)" },
               { name: "Project Completion", value: "74%", width: "74%", color: "#2563eb" },
               { name: "Storage Utilization", value: "62%", width: "62%", color: "#d97706" },
             ].map((item) => (

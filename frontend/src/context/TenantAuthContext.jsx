@@ -49,7 +49,19 @@ export function TenantAuthProvider({ children }) {
   const [token, setToken] = useState(() => readStoredToken(hostInfo.slug));
   const [user, setUser] = useState(null);
   const [authLoading, setAuthLoading] = useState(Boolean(hostInfo.slug && readStoredToken(hostInfo.slug)));
+useEffect(() => {
+  const root = document.documentElement;
 
+  root.style.setProperty(
+    "--tenant-primary",
+    tenant?.primaryColor || "#6338d6"
+  );
+
+  root.style.setProperty(
+    "--tenant-logo",
+    tenant?.logo || "TenantOS"
+  );
+}, [tenant]);
   const clearSession = useCallback(
     (slugOverride) => {
       const targetSlug = slugOverride || hostInfo.slug;

@@ -79,20 +79,19 @@ function Navbar() {
         }
 
         .navbar-logout {
-          padding: 11px 17px;
-          background: #f2edff;
-          color: #6338d6;
-          border: none;
-          border-radius: 9px;
-          font-weight: bold;
-          cursor: pointer;
-          transition: 0.2s;
-        }
-
-        .navbar-logout:hover {
-          background: #6338d6;
-          color: white;
-        }
+  padding: 11px 17px;
+  background: color-mix(in srgb, var(--tenant-primary) 12%, white);
+  color: var(--tenant-primary);
+  border: none;
+  border-radius: 9px;
+  font-weight: bold;
+  cursor: pointer;
+  transition: 0.2s;
+}
+.navbar-logout:hover {
+  background: var(--tenant-primary);
+  color: white;
+}
 
         @media (max-width: 600px) {
           .navbar {

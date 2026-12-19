@@ -90,11 +90,10 @@ function Sidebar() {
         }
 
         .sidebar-link.active {
-          background: linear-gradient(90deg, #8055ed, #6338d6);
-          color: white;
-          box-shadow: 0 6px 18px #6338d655;
-        }
-
+  background: var(--tenant-primary);
+  color: white;
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--tenant-primary) 40%, transparent);
+}
         .sidebar-icon {
           width: 22px;
           font-size: 19px;

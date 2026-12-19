@@ -92,7 +92,7 @@ function Tenants() {
               onClick={refreshTenant}
               style={{
                 background: "#f1ebff",
-                color: "#6338d6",
+                color: "var(--tenant-primary)",
                 border: "none",
                 padding: "12px 18px",
                 borderRadius: "10px",
@@ -233,7 +233,7 @@ function Tenants() {
                   type="submit"
                   disabled={submitting}
                   style={{
-                    background: "#6338d6",
+                    background: "var(--tenant-primary)",
                     color: "white",
                     border: "none",
                     padding: "11px 20px",
@@ -248,7 +248,7 @@ function Tenants() {
                   onClick={() => setShowRegisterForm(false)}
                   style={{
                     background: "#f1ebff",
-                    color: "#6338d6",
+                    color: "var(--tenant-primary)",
                     border: "none",
                     padding: "11px 20px",
                     borderRadius: "8px",

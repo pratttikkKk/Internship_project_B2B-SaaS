@@ -504,7 +504,7 @@ const formatRevenue = (amount) =>
     padding: "13px 15px",
     borderRadius: "10px",
     background: "#f7f4ff",
-    color: "#6338d6",
+    color: "var(--tenant-primary)",
     fontSize: "12px",
     lineHeight: 1.6
   }}>
@@ -562,8 +562,8 @@ const formatRevenue = (amount) =>
       height: "52px",
       flexShrink: 0,
       borderRadius: "15px",
-      background: "linear-gradient(135deg, #eeeaff, #dcd3ff)",
-      color: tenant?.primaryColor || "#6338d6",
+      background: "color-mix(in srgb, var(--tenant-primary) 15%, white)",
+      color: "var(--tenant-primary)",
       display: "flex",
       alignItems: "center",
       justifyContent: "center",
@@ -602,7 +602,7 @@ const formatRevenue = (amount) =>
       Subscription Plan
     </span>
     <strong style={{
-      color: "#6338d6",
+      color: "var(--tenant-primary)",
       background: "#f1edff",
       padding: "6px 11px",
       borderRadius: "7px",
@@ -669,7 +669,7 @@ const formatRevenue = (amount) =>
       <strong style={{ color: "#51466f", fontSize: "12px" }}>
         User Capacity
       </strong>
-      <span style={{ color: "#6338d6", fontSize: "12px", fontWeight: "bold" }}>
+      <span style={{   color: "var(--tenant-primary)", fontSize: "12px", fontWeight: "bold" }}>
         {userCount !== null ? userCount : "—"} / {maxUsers}
       </span>
     </div>
@@ -684,7 +684,7 @@ const formatRevenue = (amount) =>
       <div style={{
         width: `${capacityRatio}%`,
         height: "100%",
-        background: "linear-gradient(90deg, #a78bfa, #6338d6)",
+        background: "var(--tenant-primary)",
         borderRadius: "20px"
       }} />
     </div>
@@ -719,7 +719,7 @@ const formatRevenue = (amount) =>
       border: "none",
       borderRadius: "10px",
       color: "white",
-      background: "linear-gradient(90deg, #8055ed, #6338d6)",
+      background: "var(--tenant-primary)",
       cursor: "pointer",
       fontWeight: "bold",
       fontSize: "13px"

@@ -292,7 +292,7 @@ useEffect(() => {
                   style={{
                     width: "19px",
                     height: "19px",
-                    accentColor: "#6338d6",
+                    accentColor: "var(--tenant-primary)",
                     cursor: "pointer",
                   }}
                 />
@@ -325,9 +325,11 @@ useEffect(() => {
                     padding: "22px 12px",
                     borderRadius: "12px",
                     border: appearance === theme
-                      ? "2px solid #6338d6"
-                      : "1px solid #e5e0ef",
-                    background: appearance === theme ? "#f3efff" : "white",
+                    ? "2px solid var(--tenant-primary)"
+                    : "1px solid #e5e0ef",
+                  background: appearance === theme
+                  ? "color-mix(in srgb, var(--tenant-primary) 10%, white)"
+                   : "white",
                     color: "#51476b",
                     cursor: "pointer",
                     fontWeight: "bold",
@@ -339,7 +341,7 @@ useEffect(() => {
                   {theme}
                   {appearance === theme && (
                     <div style={{
-                      color: "#6338d6",
+                      color: "var(--tenant-primary)",
                       fontSize: "11px",
                       marginTop: "7px",
                     }}>
@@ -394,7 +396,7 @@ useEffect(() => {
                   style={{
                     width: "19px",
                     height: "19px",
-                    accentColor: "#6338d6",
+                    accentColor: "var(--tenant-primary)",
                   }}
                 />
               </div>
@@ -425,8 +427,8 @@ useEffect(() => {
               <button
                 onClick={() => alert("Password management will be available after backend integration.")}
                 style={{
-                  background: "#f0ebff",
-                  color: "#6338d6",
+                  background: "color-mix(in srgb, var(--tenant-primary) 12%, white)",
+                  color: "var(--tenant-primary)",
                   border: "none",
                   borderRadius: "8px",
                   padding: "10px 14px",
@@ -485,8 +487,12 @@ useEffect(() => {
                   marginBottom: "5px",
                   border: "none",
                   borderRadius: "9px",
-                  background: activeTab === tab.name ? "#f0ebff" : "white",
-                  color: activeTab === tab.name ? "#6338d6" : "#625b72",
+                 background: activeTab === tab.name
+                 ? "color-mix(in srgb, var(--tenant-primary) 12%, white)"
+                 : "white",
+                 color: activeTab === tab.name
+                ? "var(--tenant-primary)"
+                 : "#625b72",
                   fontWeight: activeTab === tab.name ? "bold" : "normal",
                   textAlign: "left",
                   cursor: "pointer",
