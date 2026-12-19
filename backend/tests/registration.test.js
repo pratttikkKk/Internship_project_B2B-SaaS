@@ -1,6 +1,8 @@
 'use strict';
 // Provisioning ENABLED for this file only, against LOCAL throwaway databases.
 process.env.ALLOW_TENANT_PROVISIONING = 'true';
+process.env.RATE_LIMIT_REGISTER_MAX = '100';
+process.env.RATE_LIMIT_LOGIN_MAX = '100';
 
 const request = require('supertest');
 const config = require('../src/config/env');
@@ -89,7 +91,12 @@ describe('successful registration', () => {
     const t = await request(app).get('/api/tenant').set('X-Tenant-Slug', 'reg-acme');
     expect(t.status).toBe(200);
     expect(t.body.data.slug).toBe('reg-acme');
-    const u = await request(app).get('/api/users').set('X-Tenant-Slug', 'reg-acme');
+    const login = await request(app).post('/api/auth/login').set('X-Tenant-Slug', 'reg-acme')
+      .send({ email: 'owner@reg-acme.test', password: 'StrongPassword123!' });
+    expect(login.status).toBe(200);
+    const u = await request(app).get('/api/users').set('X-Tenant-Slug', 'reg-acme')
+      .set('Authorization', `Bearer ${login.body.data.token}`);
+    expect(u.status).toBe(200);
     expect(u.body.data).toHaveLength(1);
     expect(u.body.data[0]).toMatchObject({ role: 'owner' });
     expect(u.body.data[0].passwordHash).toBeUndefined();
@@ -99,8 +106,14 @@ describe('successful registration', () => {
 describe('tenant isolation', () => {
   test('each company gets its own database and sees only its own users', async () => {
     expect((await register(body('reg-beta'))).status).toBe(201);
-    const a = await request(app).get('/api/users').set('X-Tenant-Slug', 'reg-acme');
-    const b = await request(app).get('/api/users').set('X-Tenant-Slug', 'reg-beta');
+    const loginA = await request(app).post('/api/auth/login').set('X-Tenant-Slug', 'reg-acme')
+      .send({ email: 'owner@reg-acme.test', password: 'StrongPassword123!' });
+    const loginB = await request(app).post('/api/auth/login').set('X-Tenant-Slug', 'reg-beta')
+      .send({ email: 'owner@reg-beta.test', password: 'StrongPassword123!' });
+    const a = await request(app).get('/api/users').set('X-Tenant-Slug', 'reg-acme')
+      .set('Authorization', `Bearer ${loginA.body.data.token}`);
+    const b = await request(app).get('/api/users').set('X-Tenant-Slug', 'reg-beta')
+      .set('Authorization', `Bearer ${loginB.body.data.token}`);
     expect(a.body.data.map((u) => u.email)).toEqual(['owner@reg-acme.test']);
     expect(b.body.data.map((u) => u.email)).toEqual(['owner@reg-beta.test']);
     expect((await registry('reg-beta')).dbName).toBe('tenant_reg-beta');
@@ -113,7 +126,10 @@ describe('tenant isolation', () => {
   });
 
   test('clients cannot set role or password through POST /api/users', async () => {
+    const loginA = await request(app).post('/api/auth/login').set('X-Tenant-Slug', 'reg-acme')
+      .send({ email: 'owner@reg-acme.test', password: 'StrongPassword123!' });
     const r = await request(app).post('/api/users').set('X-Tenant-Slug', 'reg-acme')
+      .set('Authorization', `Bearer ${loginA.body.data.token}`)
       .send({ name: 'Mallory', email: 'm@reg-acme.test', role: 'owner', passwordHash: 'x' });
     expect(r.status).toBe(400);
     expect(r.body.error.details.map((d) => d.field)).toEqual(expect.arrayContaining(['role', 'passwordHash']));
