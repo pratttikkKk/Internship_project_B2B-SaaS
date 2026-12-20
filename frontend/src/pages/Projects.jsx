@@ -158,7 +158,7 @@ function Projects() {
           <button
             onClick={() => setShowAddForm(!showAddForm)}
             style={{
-              background: "linear-gradient(135deg,#7547e8,#5630c5)",
+              background: "var(--tenant-primary)",
               color: "white",
               border: "none",
               borderRadius: "10px",

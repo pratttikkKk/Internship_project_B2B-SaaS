@@ -91,7 +91,7 @@ function Tenants() {
               type="button"
               onClick={refreshTenant}
               style={{
-                background: "#f1ebff",
+                background: "color-mix(in srgb, var(--tenant-primary) 12%, white)",
                 color: "var(--tenant-primary)",
                 border: "none",
                 padding: "12px 18px",
@@ -247,7 +247,7 @@ function Tenants() {
                   type="button"
                   onClick={() => setShowRegisterForm(false)}
                   style={{
-                    background: "#f1ebff",
+                    background: "color-mix(in srgb, var(--tenant-primary) 12%, white)",
                     color: "var(--tenant-primary)",
                     border: "none",
                     padding: "11px 20px",
@@ -299,7 +299,7 @@ function Tenants() {
             >
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                 <span style={{ color: "#827b91", fontSize: "14px" }}>{item[0]}</span>
-                <span style={{ background: "#f1ebff", padding: "9px", borderRadius: "10px" }}>{item[3]}</span>
+                <span style={{background: "color-mix(in srgb, var(--tenant-primary) 12%, white)", padding: "9px", borderRadius: "10px" }}>{item[3]}</span>
               </div>
               <h2 style={{ margin: "14px 0 5px", fontSize: "22px", textTransform: "capitalize" }}>
                 {item[1]}

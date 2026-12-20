@@ -22,7 +22,10 @@ function Sidebar() {
           width: 250px;
           height: 100vh;
           min-height: 100vh;
-          background: linear-gradient(180deg, #21194b, #171235);
+          background: linear-gradient(180deg,
+          color-mix(in srgb, var(--tenant-primary) 75%, #171235),
+          color-mix(in srgb, var(--tenant-primary) 45%, #171235)
+          );
           color: white;
           padding: 25px 18px;
           box-sizing: border-box;

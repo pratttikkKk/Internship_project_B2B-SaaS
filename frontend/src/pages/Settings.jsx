@@ -139,7 +139,7 @@ useEffect(() => {
                 width: "68px",
                 height: "68px",
                 borderRadius: "50%",
-                background: "linear-gradient(135deg,#7547e8,#5630c5)",
+                background: "var(--tenant-primary)",
                 display: "grid",
                 placeItems: "center",
                 color: "white",
@@ -518,7 +518,7 @@ useEffect(() => {
               <button
                 onClick={handleSave}
                 style={{
-                  background: "linear-gradient(135deg,#7547e8,#5630c5)",
+                  background: "var(--tenant-primary)",
                   color: "white",
                   border: "none",
                   borderRadius: "9px",
