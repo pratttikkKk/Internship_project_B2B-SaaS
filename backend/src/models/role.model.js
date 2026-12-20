@@ -47,4 +47,13 @@ function getRoleModel(conn) {
   return conn.models.Role || conn.model('Role', roleSchema);
 }
 
-module.exports = { getRoleModel, ALL_PERMISSIONS, DEFAULT_ROLE_PERMISSIONS };
+/** Built-in role names: reserved, never creatable, modifiable or deletable through the API. */
+const BUILT_IN_ROLES = Object.freeze(Object.keys(DEFAULT_ROLE_PERMISSIONS));
+
+/** Effective permissions of a role: the tenant's stored role first, then the built-in defaults. */
+async function getRolePermissions(Role, roleName) {
+  const doc = await Role.findOne({ name: roleName });
+  return doc ? [...doc.permissions] : [...(DEFAULT_ROLE_PERMISSIONS[roleName] || [])];
+}
+
+module.exports = { getRoleModel, getRolePermissions, ALL_PERMISSIONS, DEFAULT_ROLE_PERMISSIONS, BUILT_IN_ROLES };

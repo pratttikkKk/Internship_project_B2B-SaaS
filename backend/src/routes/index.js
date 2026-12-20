@@ -46,9 +46,12 @@ router.get('/auth/me', tenantContext, authenticate, auth.me);
 router.get('/users', tenantContext, authenticate, requirePermission('users.read'), asyncHandler(users.listUsers));
 router.post('/users', tenantContext, authenticate, requirePermission('users.create'), asyncHandler(users.createUser));
 router.get('/users/:id', tenantContext, authenticate, requirePermission('users.read'), asyncHandler(users.getUser));
+router.patch('/users/:id', tenantContext, authenticate, requirePermission('users.update'), asyncHandler(users.updateUser));
+router.delete('/users/:id', tenantContext, authenticate, requirePermission('users.delete'), asyncHandler(users.deleteUser));
 
 router.get('/roles', tenantContext, authenticate, requirePermission('roles.read'), asyncHandler(roles.listRoles));
 router.post('/roles', tenantContext, authenticate, requirePermission('roles.manage'), asyncHandler(roles.createRole));
 router.patch('/roles/:name', tenantContext, authenticate, requirePermission('roles.manage'), asyncHandler(roles.updateRole));
+router.delete('/roles/:name', tenantContext, authenticate, requirePermission('roles.manage'), asyncHandler(roles.deleteRole));
 
 module.exports = router;

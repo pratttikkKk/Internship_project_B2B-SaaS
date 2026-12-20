@@ -3,7 +3,10 @@ const mongoose = require('mongoose');
 const AppError = require('./AppError');
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-const USER_FIELDS = new Set(['name', 'email', 'status']);
+const { USER_ROLES } = require('../models/user.model');
+
+const USER_FIELDS = new Set(['name', 'email', 'status', 'role', 'password']);
+const USER_UPDATE_FIELDS = USER_FIELDS;
 
 function validateCreateUser(body) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
@@ -24,10 +27,58 @@ function validateCreateUser(body) {
   if (status !== undefined && !['active', 'inactive'].includes(status)) {
     errors.push({ field: 'status', message: "status must be 'active' or 'inactive'" });
   }
+  if (body.role !== undefined && !USER_ROLES.includes(body.role)) {
+    errors.push({ field: 'role', message: `role must be one of: ${USER_ROLES.join(', ')}` });
+  }
+  // The administrator sets the employee's initial password; it is hashed by the controller.
+  const pwProblem = passwordProblem(body.password);
+  if (pwProblem) errors.push({ field: 'password', message: pwProblem });
   if (errors.length) throw new AppError(400, 'VALIDATION_ERROR', 'Validation failed', errors);
 
-  const out = { name: name.trim(), email: email.trim().toLowerCase() };
+  const out = { name: name.trim(), email: email.trim().toLowerCase(), password: body.password };
   if (status) out.status = status;
+  if (body.role !== undefined) out.role = body.role;
+  return out;
+}
+
+/**
+ * Validates PATCH /api/users/:id. Every field is optional but at least one is required;
+ * unknown fields (passwordHash, tenantId, dbName, _id, ...) are rejected.
+ */
+function validateUpdateUser(body) {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    throw new AppError(400, 'VALIDATION_ERROR', 'Request body must be a JSON object');
+  }
+  const keys = Object.keys(body);
+  const errors = keys.filter((k) => !USER_UPDATE_FIELDS.has(k))
+    .map((k) => ({ field: k, message: 'Field is not allowed' }));
+  if (!keys.length) errors.push({ field: 'body', message: 'At least one field must be provided' });
+
+  const { name, email, status, role, password } = body;
+  if (name !== undefined && (typeof name !== 'string' || !name.trim() || name.trim().length > 100)) {
+    errors.push({ field: 'name', message: 'name must be 1-100 characters' });
+  }
+  if (email !== undefined && (typeof email !== 'string' || !EMAIL_RE.test(email.trim()) || email.length > 254)) {
+    errors.push({ field: 'email', message: 'A valid email is required' });
+  }
+  if (status !== undefined && !['active', 'inactive'].includes(status)) {
+    errors.push({ field: 'status', message: "status must be 'active' or 'inactive'" });
+  }
+  if (role !== undefined && !USER_ROLES.includes(role)) {
+    errors.push({ field: 'role', message: `role must be one of: ${USER_ROLES.join(', ')}` });
+  }
+  if (password !== undefined) {
+    const pwProblem = passwordProblem(password);
+    if (pwProblem) errors.push({ field: 'password', message: pwProblem });
+  }
+  if (errors.length) throw new AppError(400, 'VALIDATION_ERROR', 'Validation failed', errors);
+
+  const out = {};
+  if (name !== undefined) out.name = name.trim();
+  if (email !== undefined) out.email = email.trim().toLowerCase();
+  if (status !== undefined) out.status = status;
+  if (role !== undefined) out.role = role;
+  if (password !== undefined) out.password = password;
   return out;
 }
 
@@ -106,4 +157,4 @@ function validateCompanyRegistration(body) {
   };
 }
 
-module.exports = { validateCreateUser, validateObjectId, validatePagination, validateCompanyRegistration };
+module.exports = { validateCreateUser, validateUpdateUser, validateObjectId, validatePagination, validateCompanyRegistration };

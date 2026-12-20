@@ -125,14 +125,15 @@ describe('tenant isolation', () => {
     expect(r.body.data.slug).toBe('test-company-a');
   });
 
-  test('clients cannot set role or password through POST /api/users', async () => {
+  test('clients cannot set passwordHash directly through POST /api/users', async () => {
     const loginA = await request(app).post('/api/auth/login').set('X-Tenant-Slug', 'reg-acme')
       .send({ email: 'owner@reg-acme.test', password: 'StrongPassword123!' });
     const r = await request(app).post('/api/users').set('X-Tenant-Slug', 'reg-acme')
       .set('Authorization', `Bearer ${loginA.body.data.token}`)
       .send({ name: 'Mallory', email: 'm@reg-acme.test', role: 'owner', passwordHash: 'x' });
     expect(r.status).toBe(400);
-    expect(r.body.error.details.map((d) => d.field)).toEqual(expect.arrayContaining(['role', 'passwordHash']));
+    // role is now assignable (subject to anti-escalation checks); a raw passwordHash never is.
+    expect(r.body.error.details.map((d) => d.field)).toEqual(expect.arrayContaining(['passwordHash']));
   });
 });
 
