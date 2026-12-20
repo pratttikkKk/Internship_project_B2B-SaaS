@@ -1,0 +1,36 @@
+{
+  "name": "tenantos-backend",
+  "version": "0.1.0",
+  "private": true,
+  "description": "TenantOS multi-tenant backend: tenant identification and database routing engine",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "test": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js --runInBand",
+    "test:unit": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js --runInBand tests/cors.test.js tests/hostResolution.test.js tests/authRbac.test.js",
+    "test:integration": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js --runInBand tests/tenancy.test.js tests/registration.test.js tests/registrationDisabled.test.js tests/realMaster.test.js",
+    "db:check": "node scripts/db-check.js",
+    "db:seed": "node scripts/seed.js",
+    "db:copy": "node scripts/copy-to-atlas.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "jest": {
+    "testEnvironment": "node",
+    "testTimeout": 20000,
+    "setupFiles": [
+      "<rootDir>/tests/setupEnv.js"
+    ]
+  },
+  "dependencies": {
+    "dotenv": "^18.0.10",
+    "express": "^4.22.3",
+    "mongoose": "^9.13.4"
+  },
+  "devDependencies": {
+    "jest": "^30.5.2",
+    "supertest": "^7.3.2"
+  }
+}
