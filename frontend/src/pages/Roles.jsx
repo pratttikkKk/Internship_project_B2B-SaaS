@@ -194,7 +194,7 @@ function Roles() {
                       gap: "6px",
                       padding: "6px 10px",
                       borderRadius: "8px",
-                      background: "#f8f6fd",
+                      background: "color-mix(in srgb, var(--tenant-primary) 5%, white)",
                       border: "1px solid #e9e4f5",
                       fontSize: "12px",
                       opacity: actorHas ? 1 : 0.5,
@@ -261,8 +261,8 @@ function Roles() {
                             fontSize: "11px",
                             padding: "3px 8px",
                             borderRadius: "999px",
-                            background: "#ede9fe",
-                            color: "#5b21b6",
+                           background: "color-mix(in srgb, var(--tenant-primary) 12%, white)",
+                           color: "var(--tenant-primary)",
                           }}
                         >
                           System
@@ -291,9 +291,11 @@ function Roles() {
                             borderRadius: "8px",
                             fontSize: "12px",
                             border: "1px solid",
-                            borderColor: granted ? "#8b5cf6" : "#e2ddf0",
-                            background: granted ? "#ede9fe" : "#ffffff",
-                            color: granted ? "#4c1d95" : "#6b6682",
+                            borderColor: granted ? "var(--tenant-primary)" : "#e2ddf0",
+                            background: granted
+                            ? "color-mix(in srgb, var(--tenant-primary) 12%, white)"
+                            : "#ffffff",
+                            color: granted ? "var(--tenant-primary)" : "#6b6682",
                             cursor: editable ? "pointer" : "default",
                           }}
                         >
