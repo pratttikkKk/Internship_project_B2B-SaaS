@@ -60,7 +60,7 @@ function Navbar() {
           height: 42px;
           flex-shrink: 0;
           border-radius: 13px;
-          background: linear-gradient(135deg, #9b7aff, #6338d6);
+          background: var(--tenant-primary);
           color: white;
           display: flex;
           justify-content: center;
