@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 65">
+  <rect width="220" height="65" rx="12" fill="#dc2626"/>
+  <circle cx="34" cy="32.5" r="19" fill="white"/>
+  <path d="M25 22 L43 43 M43 22 L25 43" stroke="#dc2626" stroke-width="5" stroke-linecap="round"/>
+  <text x="65" y="42" font-family="Arial" font-size="21" font-weight="bold" fill="white">COMPANY B</text>
+</svg>

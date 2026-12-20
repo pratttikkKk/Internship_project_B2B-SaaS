@@ -692,9 +692,23 @@ function Login() {
             </>
           ) : (
             <>
-              <div className="login-logo">
-                <span style={{ color: accentColor }}>◈</span> {displayLogo}
-              </div>
+             <div className="login-logo">
+  {tenant?.logoUrl ? (
+    <img
+      src={tenant.logoUrl}
+      alt={`${displayName} logo`}
+      style={{
+        width: "150px",
+        height: "45px",
+        objectFit: "contain",
+      }}
+    />
+  ) : (
+    <>
+      <span style={{ color: accentColor }}>◈</span> {displayLogo}
+    </>
+  )}
+</div>
 
               <h2>{tenant.welcomeMessage}</h2>
               <p className="login-subtitle">{tenant.description}</p>

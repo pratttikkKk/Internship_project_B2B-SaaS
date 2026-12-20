@@ -121,13 +121,29 @@ function Sidebar() {
       `}</style>
 
       <div className="sidebar-brand">
-        <div
-          className="sidebar-brand-icon"
-          style={tenant?.primaryColor ? { background: tenant.primaryColor } : undefined}
-        >
-          ◈
-        </div>
-        <h2>{tenant?.logo || "TenantOS"}</h2>
+       {tenant?.logoUrl ? (
+  <img
+    src={tenant.logoUrl}
+    alt={`${tenant?.name || "TenantOS"} logo`}
+    style={{
+      width: "150px",
+      height: "50px",
+      objectFit: "contain",
+      margin: "10px auto",
+      display: "block",
+    }}
+  />
+) : (
+  <>
+    <div
+      className="sidebar-brand-icon"
+      style={tenant?.primaryColor ? { background: tenant.primaryColor } : undefined}
+    >
+      ◈
+    </div>
+    <h2>{tenant?.logo || "TenantOS"}</h2>
+  </>
+)}
       </div>
 
       <p className="sidebar-label">MAIN MENU</p>
