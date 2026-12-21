@@ -20,6 +20,7 @@ async function connectMaster(opts = {}) {
     const conn = mongoose.createConnection(uri, {
       dbName,
       serverSelectionTimeoutMS: config.serverSelectionTimeoutMS,
+      maxPoolSize: config.maxPoolSize,
       autoIndex: true,
     });
     conn.on('error', (err) => console.error('[mongo] connection error:', err.message));

@@ -9,6 +9,7 @@ const {
   removeTenantConnection,
 } = require('../src/db/tenantConnectionManager');
 const { tenantDbNameFor, isValidSlug } = require('../src/utils/tenantNaming');
+const { getMasterConnection } = require('../src/db/masterConnection');
 
 const A = { slug: 'test-company-a', dbName: 'tenant_test-company-a' };
 const B = { slug: 'test-company-b', dbName: 'tenant_test-company-b' };
@@ -76,6 +77,18 @@ describe('tenantConnectionManager: caching', () => {
     expect(getStats().reused).toBe(before.reused + 1);
     getTenantConnection(make(2)); // hata diya gaya tha, dobara banega
     expect(getStats().created).toBe(before.created + 1);
+  });
+});
+
+describe('tenantConnectionManager: pooling', () => {
+  test('pool size config se aata hai', () => {
+    const client = getMasterConnection().getClient();
+    expect(client.options.maxPoolSize).toBe(config.maxPoolSize);
+  });
+
+  test('tenant handles master ka hi pool share karte hain', () => {
+    const tenantConn = getTenantConnection(A);
+    expect(tenantConn.getClient()).toBe(getMasterConnection().getClient());
   });
 });
 

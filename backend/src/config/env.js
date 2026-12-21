@@ -30,6 +30,8 @@ const config = Object.freeze({
   provisioningStaleMs: Number(process.env.PROVISIONING_STALE_MS) || 15 * 60 * 1000,
   trustProxy: toBool(process.env.TRUST_PROXY, false),
   maxTenantConnections: Number(process.env.MAX_TENANT_CONNECTIONS) || 100,
+  // Socket pool size of the single shared Mongo connection (master + every tenant via useDb).
+  maxPoolSize: Number(process.env.MONGO_MAX_POOL_SIZE) || 20,
   serverSelectionTimeoutMS: Number(process.env.MONGO_SERVER_SELECTION_TIMEOUT_MS) || 10000,
   corsAllowSubdomains: toBool(process.env.CORS_ALLOW_SUBDOMAINS, false),
   jwtSecret: process.env.JWT_SECRET || (isDevLike ? 'dev-only-insecure-jwt-secret-change-in-prod' : ''),
@@ -41,6 +43,9 @@ const config = Object.freeze({
 
 if (!Number.isInteger(config.port) || config.port <= 0 || config.port > 65535) {
   throw new Error(`Invalid PORT configuration: ${process.env.PORT}`);
+}
+if (!Number.isInteger(config.maxPoolSize) || config.maxPoolSize < 1 || config.maxPoolSize > 500) {
+  throw new Error(`Invalid MONGO_MAX_POOL_SIZE configuration: ${process.env.MONGO_MAX_POOL_SIZE}`);
 }
 if (NODE_ENV === 'production' && !process.env.JEST_WORKER_ID) {
   if (!process.env.MONGO_URI) {
