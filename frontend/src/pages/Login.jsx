@@ -638,12 +638,16 @@ function Login() {
                 </form>
               )}
 
-              <div className="info-banner">
-                <strong>Seeded Demo Accounts</strong> (Password: <code>Admin@123456!</code>):
-                <br />
-                <code>admin@acme.com</code> on <code>acme.localhost:5173</code> ·{" "}
-                <code>admin@globex.com</code> on <code>globex.localhost:5173</code>
-              </div>
+              {import.meta.env.DEV && (
+                <div className="info-banner">
+                  <strong>Development only: seeded demo accounts</strong>
+                  <br />
+                  <code>admin@acme.com</code> on <code>acme.localhost:5173</code> ·{" "}
+                  <code>admin@globex.com</code> on <code>globex.localhost:5173</code>
+                  <br />
+                  Use the password printed by <code>npm run db:seed</code> in the backend.
+                </div>
+              )}
             </>
           ) : tenantLoading ? (
             <div style={{ textAlign: "center", padding: "40px 10px", color: "#51466f" }}>
@@ -658,10 +662,26 @@ function Login() {
                 <strong>{tenantError.code}</strong> ({tenantError.status || "Error"}):{" "}
                 {tenantError.message}
               </div>
-              <p className="login-subtitle">
-                No active workspace in the Master DB matched{" "}
-                <code>{hostInfo.slug || hostInfo.hostname}</code>.
-              </p>
+              {hostInfo.source === "query" && tenantError.code === "TENANT_REQUIRED" ? (
+                <p className="login-subtitle">
+                  <code>?tenant=</code> mode is a development-only fallback. The backend ignored the{" "}
+                  <code>X-Tenant-Slug</code> header because <code>ALLOW_DEV_TENANT_HEADER</code> is not
+                  enabled, so it could not tell which tenant you meant. This does not mean{" "}
+                  <code>{hostInfo.slug}</code> is missing. Open{" "}
+                  <a href={buildTenantUrl(hostInfo.slug)}>{buildTenantUrl(hostInfo.slug)}</a> to select
+                  the tenant by hostname instead.
+                </p>
+              ) : tenantError.code === "TENANT_NOT_FOUND" || tenantError.code === "TENANT_INACTIVE" ? (
+                <p className="login-subtitle">
+                  No active workspace in the Master DB matched{" "}
+                  <code>{hostInfo.slug || hostInfo.hostname}</code>.
+                </p>
+              ) : (
+                <p className="login-subtitle">
+                  The workspace for <code>{hostInfo.slug || hostInfo.hostname}</code> could not be
+                  resolved.
+                </p>
+              )}
               <a
                 href={buildTenantUrl(null)}
                 className="signin-button"
@@ -777,10 +797,13 @@ function Login() {
                 </button>
               </form>
 
-              <div className="info-banner">
-                Demo login for <strong>{tenant.slug}</strong>: <code>admin@{tenant.slug}.com</code> /{" "}
-                <code>Admin@123456!</code>
-              </div>
+              {import.meta.env.DEV && (
+                <div className="info-banner">
+                  Development only: seeded owner for <strong>{tenant.slug}</strong> is{" "}
+                  <code>admin@{tenant.slug}.com</code>. Use the password printed by{" "}
+                  <code>npm run db:seed</code>.
+                </div>
+              )}
 
               <div className="tenant-switcher">
                 <span className="tenant-switcher-label">Switch Tenant Subdomain</span>

@@ -3,6 +3,21 @@ import DashboardLayout from "../components/DashboardLayout";
 import { useTenantAuth } from "../context/TenantAuthContext";
 import { api } from "../services/api";
 
+const EMPTY_NEW_USER = { name: "", email: "", password: "", status: "active" };
+
+// Mirrors the backend rule (backend/src/utils/validators.js passwordProblem) so the
+// user sees the problem before submitting. The backend still validates every request.
+function initialPasswordProblem(pw) {
+  if (!pw) return "Initial password is required.";
+  if (pw.length < 12) return "Initial password must be at least 12 characters.";
+  if (pw.length > 128) return "Initial password must be at most 128 characters.";
+  const classes = [/[a-z]/, /[A-Z]/, /[0-9]/, /[^A-Za-z0-9]/].filter((re) => re.test(pw)).length;
+  if (classes < 3) {
+    return "Initial password must contain at least 3 of: lowercase, uppercase, digit, symbol.";
+  }
+  return "";
+}
+
 function Users() {
   const { hostInfo, tenant, token, hasPermission } = useTenantAuth();
   const canCreate = hasPermission("users.create");
@@ -21,11 +36,7 @@ function Users() {
   const [createError, setCreateError] = useState("");
   const [createSubmitting, setCreateSubmitting] = useState(false);
 
-  const [newUser, setNewUser] = useState({
-    name: "",
-    email: "",
-    status: "active",
-  });
+  const [newUser, setNewUser] = useState(EMPTY_NEW_USER);
 
   const loadUsers = useCallback(async () => {
     setLoading(true);
@@ -69,21 +80,31 @@ function Users() {
   async function handleAddUser(e) {
     e.preventDefault();
     setCreateError("");
+    const pwProblem = initialPasswordProblem(newUser.password);
+    if (pwProblem) {
+      setCreateError(pwProblem);
+      return;
+    }
     setCreateSubmitting(true);
     try {
       await api.createUser(hostInfo, token, {
         name: newUser.name.trim(),
         email: newUser.email.trim(),
+        password: newUser.password,
         status: newUser.status,
       });
-      setNewUser({ name: "", email: "", status: "active" });
+      setNewUser(EMPTY_NEW_USER);
       setShowAddForm(false);
       await loadUsers();
     } catch (err) {
       const detail = Array.isArray(err.details) && err.details.length
         ? err.details.map((d) => `${d.field}: ${d.message}`).join(" | ")
         : "";
-      setCreateError(detail || err.message || "Could not create user");
+      // The only unique field on a tenant user is email (backend returns 409 DUPLICATE).
+      const message = err.code === "DUPLICATE"
+        ? "A user with this email already exists in this workspace."
+        : err.message;
+      setCreateError(detail || message || "Could not create user");
     } finally {
       setCreateSubmitting(false);
     }
@@ -254,6 +275,19 @@ function Users() {
                   style={{ padding: "12px", border: "1px solid #e4dcf8", borderRadius: "8px" }}
                 />
 
+                <input
+                  type="password"
+                  placeholder="Initial Password"
+                  aria-label="Initial Password"
+                  autoComplete="new-password"
+                  value={newUser.password}
+                  onChange={(e) => setNewUser({ ...newUser, password: e.target.value })}
+                  required
+                  maxLength={128}
+                  aria-describedby="new-user-password-hint"
+                  style={{ padding: "12px", border: "1px solid #e4dcf8", borderRadius: "8px" }}
+                />
+
                 <select
                   value={newUser.status}
                   onChange={(e) => setNewUser({ ...newUser, status: e.target.value })}
@@ -263,6 +297,11 @@ function Users() {
                   <option value="inactive">inactive</option>
                 </select>
               </div>
+
+              <p id="new-user-password-hint" style={{ color: "#827b91", fontSize: "12px", margin: "10px 0 0" }}>
+                Initial password: 12–128 characters with at least 3 of lowercase, uppercase, digit and
+                symbol. Share it with the user securely; it is stored only as a hash.
+              </p>
 
               <div style={{ display: "flex", gap: "12px", marginTop: "20px" }}>
                 <button
@@ -282,7 +321,11 @@ function Users() {
 
                 <button
                   type="button"
-                  onClick={() => setShowAddForm(false)}
+                  onClick={() => {
+                    setShowAddForm(false);
+                    setNewUser(EMPTY_NEW_USER);
+                    setCreateError("");
+                  }}
                   style={{
                     background: "#f1ebff",
                     color: "#6338d6",
