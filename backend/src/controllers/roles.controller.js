@@ -1,6 +1,6 @@
 'use strict';
 const AppError = require('../utils/AppError');
-const { getRoleModel, ALL_PERMISSIONS, BUILT_IN_ROLES } = require('../models/role.model');
+const { getRoleModel, ALL_PERMISSIONS, OWNER_ONLY_PERMISSIONS, BUILT_IN_ROLES } = require('../models/role.model');
 const { getUserModel } = require('../models/user.model');
 
 function assertCanGrantPermissions(actorPermissions, requestedPermissions) {
@@ -10,6 +10,10 @@ function assertCanGrantPermissions(actorPermissions, requestedPermissions) {
   for (const perm of requestedPermissions) {
     if (!ALL_PERMISSIONS.includes(perm)) {
       throw new AppError(400, 'VALIDATION_ERROR', `Unknown permission: ${perm}`);
+    }
+    // Custom roles can never carry owner-only permissions, whoever is asking.
+    if (OWNER_ONLY_PERMISSIONS.includes(perm)) {
+      throw new AppError(403, 'PERMISSION_NOT_GRANTABLE', `Permission is reserved for the owner role: ${perm}`);
     }
     if (!actorPermissions.includes(perm)) {
       throw new AppError(403, 'FORBIDDEN', `Cannot grant permission you do not possess: ${perm}`);

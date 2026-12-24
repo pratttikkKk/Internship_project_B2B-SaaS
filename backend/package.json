@@ -9,10 +9,11 @@
     "dev": "node --watch src/server.js",
     "test": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js --runInBand",
     "test:unit": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js --runInBand tests/cors.test.js tests/hostResolution.test.js tests/authRbac.test.js tests/tenantMiddlewareHardening.test.js",
-    "test:integration": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js --runInBand tests/tenancy.test.js tests/registration.test.js tests/registrationDisabled.test.js tests/userCrud.test.js tests/realMaster.test.js",
+    "test:integration": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js --runInBand tests/tenancy.test.js tests/registration.test.js tests/registrationDisabled.test.js tests/userCrud.test.js tests/branding.test.js tests/brandingPermissionMigration.test.js tests/realMaster.test.js",
     "db:check": "node scripts/db-check.js",
     "db:seed": "node scripts/seed.js",
-    "db:copy": "node scripts/copy-to-atlas.js"
+    "db:copy": "node scripts/copy-to-atlas.js",
+    "db:grant-branding": "node scripts/grant-branding-permission.js"
   },
   "engines": {
     "node": ">=20"

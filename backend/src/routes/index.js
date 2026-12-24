@@ -10,6 +10,7 @@ const users = require('../controllers/users.controller');
 const companies = require('../controllers/companies.controller');
 const auth = require('../controllers/auth.controller');
 const roles = require('../controllers/roles.controller');
+const branding = require('../controllers/branding.controller');
 
 const router = express.Router();
 
@@ -40,6 +41,8 @@ router.post('/companies/register', registerLimiter, asyncHandler(companies.regis
 
 // Everything below requires a resolved, active tenant.
 router.get('/tenant', tenantContext, (req, res) => res.json({ success: true, data: req.tenant }));
+// Branding is read via GET /api/tenant; only owners (branding.manage) may change it.
+router.patch('/tenant/branding', tenantContext, authenticate, requirePermission('branding.manage'), asyncHandler(branding.updateBranding));
 router.post('/auth/login', tenantContext, loginLimiter, asyncHandler(auth.login));
 router.get('/auth/me', tenantContext, authenticate, auth.me);
 
