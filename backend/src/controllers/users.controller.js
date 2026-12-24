@@ -2,6 +2,7 @@
 const AppError = require('../utils/AppError');
 const { getUserModel } = require('../models/user.model');
 const { getRoleModel, getRolePermissions } = require('../models/role.model');
+const { withOwnerLock } = require('../services/ownerLock');
 const { hashPassword } = require('../utils/password');
 const { validateCreateUser, validateUpdateUser, validateObjectId, validatePagination } = require('../utils/validators');
 
@@ -17,12 +18,27 @@ async function assertCanActOnRole(req, roleName, action) {
   }
 }
 
-/** Refuses to remove the last active owner (demotion, deactivation or deletion). */
+/** Refuses to remove the last active owner. Only reliable inside withOwnerLock. */
 async function assertAnotherActiveOwner(User, targetId) {
   const others = await User.countDocuments({ role: 'owner', status: 'active', _id: { $ne: targetId } });
   if (others < 1) {
     throw new AppError(409, 'LAST_OWNER', 'The workspace must keep at least one active owner');
   }
+}
+
+/**
+ * Matches the target only while it still has the role and status the checks were made on, so
+ * a user promoted in the meantime is never changed under the rules for their old role.
+ */
+function unchanged(target) {
+  // A value Mongoose filled in from the schema default is not in the database: null matches that.
+  const stored = (field) => (target.$isDefault(field) ? null : target[field]);
+  return { _id: target._id, role: stored('role'), status: stored('status') };
+}
+
+async function throwTargetChanged(User, target) {
+  if (!(await User.exists({ _id: target._id }))) throw new AppError(404, 'USER_NOT_FOUND', 'User not found');
+  throw new AppError(409, 'USER_CHANGED', 'This user was changed by someone else. Please try again.');
 }
 
 async function findTargetUser(User, rawId) {
@@ -80,17 +96,21 @@ async function updateUser(req, res) {
 
   const losesActiveOwner = target.role === 'owner' && target.status === 'active'
     && ((roleChanges && changes.role !== 'owner') || (statusChanges && changes.status !== 'active'));
-  if (losesActiveOwner) await assertAnotherActiveOwner(User, target._id);
 
-  const update = { ...changes };
-  if (password !== undefined) update.passwordHash = await hashPassword(password);
+  const update = { $set: { ...changes } };
+  if (password !== undefined) {
+    update.$set.passwordHash = await hashPassword(password);
+    update.$inc = { tokenVersion: 1 }; // same write as the hash: ends all existing sessions
+  }
 
-  const updated = await User.findOneAndUpdate(
-    { _id: target._id },
-    { $set: update },
-    { returnDocument: 'after', runValidators: true }
-  );
-  if (!updated) throw new AppError(404, 'USER_NOT_FOUND', 'User not found');
+  const save = () => User.findOneAndUpdate(unchanged(target), update, { returnDocument: 'after', runValidators: true });
+  const updated = losesActiveOwner
+    ? await withOwnerLock(req.db, async () => {
+      await assertAnotherActiveOwner(User, target._id);
+      return save();
+    })
+    : await save();
+  if (!updated) await throwTargetChanged(User, target);
   res.json({ success: true, data: updated });
 }
 
@@ -101,9 +121,15 @@ async function deleteUser(req, res) {
     throw new AppError(403, 'FORBIDDEN', 'You cannot delete your own account');
   }
   await assertCanActOnRole(req, target.role, 'delete');
-  if (target.role === 'owner' && target.status === 'active') await assertAnotherActiveOwner(User, target._id);
 
-  await User.deleteOne({ _id: target._id });
+  const remove = () => User.deleteOne(unchanged(target));
+  const { deletedCount } = target.role === 'owner' && target.status === 'active'
+    ? await withOwnerLock(req.db, async () => {
+      await assertAnotherActiveOwner(User, target._id);
+      return remove();
+    })
+    : await remove();
+  if (!deletedCount) await throwTargetChanged(User, target);
   res.json({ success: true, data: { id: String(target._id) } });
 }
 

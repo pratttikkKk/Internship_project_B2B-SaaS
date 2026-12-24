@@ -29,11 +29,14 @@ or the `X-Tenant-Slug` header (when `ALLOW_DEV_TENANT_HEADER=true`) also work.
 | 404 | TENANT_NOT_FOUND | Unknown tenant |
 | 403 | TENANT_INACTIVE | Tenant status is not `active` |
 | 401 | AUTH_REQUIRED / INVALID_TOKEN / TOKEN_EXPIRED / INVALID_CREDENTIALS | Missing, invalid, or expired authentication |
+| 401 | TOKEN_REVOKED | The user's password was changed after this token was issued; sign in again |
 | 403 | TENANT_MISMATCH / FORBIDDEN | Token belongs to another tenant or user lacks required permission |
 | 429 | RATE_LIMITED | Too many login or registration attempts |
 | 500 | TENANT_MISCONFIGURED | The master record has an invalid dbName |
 | 400 | VALIDATION_ERROR / INVALID_ID / INVALID_JSON | Bad input |
 | 409 | DUPLICATE | Email or role name already exists in this tenant |
+| 409 | LAST_OWNER | The change would leave the workspace without an active owner |
+| 409 | USER_CHANGED / OWNER_CHANGE_IN_PROGRESS | Someone else is changing the same user or another owner; safe to retry |
 | 400 | SLUG_RESERVED | Registration: the slug is a reserved name |
 | 409 | SLUG_TAKEN / TENANT_DB_NOT_EMPTY | Registration: the slug is taken, or its database already holds data |
 | 500 | PROVISIONING_FAILED | Registration: a database step failed; safe to retry |

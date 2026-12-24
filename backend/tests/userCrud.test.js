@@ -14,6 +14,7 @@ const { getUserModel } = require('../src/models/user.model');
 const { getRoleModel, ALL_PERMISSIONS } = require('../src/models/role.model');
 const { hashPassword, verifyPassword } = require('../src/utils/password');
 const { signToken } = require('../src/utils/jwt');
+const { withOwnerLock, LOCK_COLLECTION, LOCK_ID } = require('../src/services/ownerLock');
 const { setupTestDatabases, teardownTestDatabases } = require('./helpers');
 
 const app = createApp();
@@ -371,5 +372,197 @@ describe('last active owner protection (defence in depth)', () => {
       expect(res.body.error.code).toBe('LAST_OWNER');
     }
     expect(await getUserModel(conn(B)).findById(id)).toMatchObject({ role: 'owner', status: 'active' });
+  });
+});
+
+describe('password changes end existing sessions', () => {
+  const me = (token) => call('get', '/api/auth/me', A, token);
+  const sessionFor = async (email, password) => (await login(A, email, password)).body.data.token;
+  const setPassword = (id, password, token = tOwnerA) => call('patch', `/api/users/${id}`, A, token).send({ password });
+
+  test('tokens issued before a reset are refused; a new login works', async () => {
+    const user = await seed(A, 'Session User', 'session@a.test', 'member');
+    const old = await sessionFor('session@a.test', PW);
+    const legacy = tokenFor(user, A); // issued before tokens carried a version
+    expect((await me(old)).status).toBe(200);
+    expect((await me(legacy)).status).toBe(200);
+
+    const reset = await setPassword(user._id, NEW_PW);
+    expect(reset.status).toBe(200);
+    expect(JSON.stringify(reset.body)).not.toContain('tokenVersion');
+    for (const token of [old, legacy]) {
+      const res = await me(token);
+      expect(res.status).toBe(401);
+      expect(res.body.error.code).toBe('TOKEN_REVOKED');
+    }
+
+    const auth = await login(A, 'session@a.test', NEW_PW);
+    expect(JSON.stringify(auth.body.data.user)).not.toContain('tokenVersion');
+    expect((await me(auth.body.data.token)).status).toBe(200);
+
+    // A second reset, back to the first password, must not bring any old token back.
+    await setPassword(user._id, PW);
+    for (const token of [old, legacy, auth.body.data.token]) expect((await me(token)).status).toBe(401);
+  });
+
+  test('other profile changes and other users keep their sessions', async () => {
+    const user = await seed(A, 'Steady User', 'steady@a.test', 'member');
+    const token = await sessionFor('steady@a.test', PW);
+    expect((await call('patch', `/api/users/${user._id}`, A, tOwnerA).send({ name: 'Renamed' })).status).toBe(200);
+    expect((await me(token)).status).toBe(200);
+    expect((await me(tOwnerA)).status).toBe(200);
+  });
+
+  test('changing your own password ends your own current session too', async () => {
+    const user = await seed(A, 'Second Admin', 'admin2@a.test', 'admin');
+    const token = await sessionFor('admin2@a.test', PW);
+    expect((await setPassword(user._id, NEW_PW, token)).status).toBe(200);
+    expect((await me(token)).body.error.code).toBe('TOKEN_REVOKED');
+  });
+
+  test('clients cannot set the token version', async () => {
+    const res = await call('patch', `/api/users/${memberA._id}`, A, tOwnerA).send({ tokenVersion: 0 });
+    expect(res.status).toBe(400);
+  });
+});
+
+describe('simultaneous requests', () => {
+  const users = () => getUserModel(conn(A));
+  const activeOwners = () => users().countDocuments({ role: 'owner', status: 'active' });
+  let round = 0;
+  const twoOwners = async () => {
+    round += 1;
+    await users().deleteMany({ role: 'owner' });
+    const pair = [
+      await seed(A, 'Owner One', `one${round}@a.test`, 'owner'),
+      await seed(A, 'Owner Two', `two${round}@a.test`, 'owner'),
+    ];
+    return pair.map((u) => ({ id: String(u._id), token: tokenFor(u, A) }));
+  };
+
+  test.each([
+    ['delete', (r) => r],
+    ['demote', (r) => r.send({ role: 'member' })],
+    ['deactivate', (r) => r.send({ status: 'inactive' })],
+  ])('two owners who %s each other at once always leave one owner', async (action, body) => {
+    const method = action === 'delete' ? 'delete' : 'patch';
+    for (let i = 0; i < 5; i += 1) {
+      const [one, two] = await twoOwners();
+      const results = await Promise.all([
+        body(call(method, `/api/users/${two.id}`, A, one.token)),
+        body(call(method, `/api/users/${one.id}`, A, two.token)),
+      ]);
+      expect(await activeOwners()).toBe(1);
+      expect(results.filter((r) => r.status === 200)).toHaveLength(1);
+    }
+  });
+
+  test.each([
+    ['reset the password of', 'patch', { password: NEW_PW }],
+    ['delete', 'delete', undefined],
+  ])('an admin cannot %s a member who becomes an owner mid-request', async (_label, method, body) => {
+    const target = await seed(A, 'Rising', `rising-${method}@a.test`, 'member');
+    const User = users();
+    const original = User.findById.bind(User);
+    const spy = jest.spyOn(User, 'findById').mockImplementation((id, ...rest) => {
+      const query = original(id, ...rest);
+      if (String(id) !== String(target._id)) return query;
+      return query.then(async (doc) => {
+        await User.updateOne({ _id: target._id }, { $set: { role: 'owner' } });
+        return doc; // what the request saw just before the promotion
+      });
+    });
+    let res;
+    try {
+      res = await call(method, `/api/users/${target._id}`, A, tAdminA).send(body);
+    } finally {
+      spy.mockRestore();
+    }
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe('USER_CHANGED');
+    const after = await User.findById(target._id).select('+passwordHash');
+    expect(after.role).toBe('owner');
+    expect(await verifyPassword(PW, after.passwordHash)).toBe(true);
+  });
+});
+
+describe('users stored without a role or status', () => {
+  // Not written by this app, but possible in imported data; read as an active member.
+  const insertBare = async (email, fields = {}) => {
+    const { insertedId } = await conn(A).db.collection('users').insertOne({ name: 'Bare', email, ...fields });
+    return String(insertedId);
+  };
+  const url = (id) => `/api/users/${id}`;
+
+  test.each([
+    ['both missing', {}],
+    ['role missing', { status: 'active' }],
+    ['status missing', { role: 'member' }],
+  ])('can still be edited and deleted (%s)', async (label, fields) => {
+    const id = await insertBare(`bare-${label.replace(' ', '-')}@a.test`, fields);
+    const edit = await call('patch', url(id), A, tAdminA).send({ name: 'Edited' });
+    expect(edit.status).toBe(200);
+    expect(edit.body.data).toMatchObject({ name: 'Edited', role: 'member', status: 'active' });
+    expect((await call('delete', url(id), A, tAdminA)).status).toBe(200);
+    expect(await getUserModel(conn(A)).findById(id)).toBeNull();
+  });
+
+  test('are still protected if promoted to owner mid-request', async () => {
+    const id = await insertBare('bare-rising@a.test');
+    const User = getUserModel(conn(A));
+    const original = User.findById.bind(User);
+    const spy = jest.spyOn(User, 'findById').mockImplementation((target, ...rest) => {
+      const query = original(target, ...rest);
+      if (String(target) !== id) return query;
+      return query.then(async (doc) => {
+        await User.updateOne({ _id: id }, { $set: { role: 'owner' } });
+        return doc;
+      });
+    });
+    let res;
+    try {
+      res = await call('delete', url(id), A, tAdminA);
+    } finally {
+      spy.mockRestore();
+    }
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe('USER_CHANGED');
+    expect((await User.findById(id)).role).toBe('owner');
+  });
+});
+
+describe('owner lock', () => {
+  const locks = () => conn(A).db.collection(LOCK_COLLECTION);
+  afterEach(() => locks().deleteMany({}));
+
+  test('runs one holder at a time and releases afterwards, even on errors', async () => {
+    let inside = 0;
+    let most = 0;
+    const work = () => withOwnerLock(conn(A), async () => {
+      inside += 1;
+      most = Math.max(most, inside);
+      await new Promise((r) => setTimeout(r, 20));
+      inside -= 1;
+    });
+    await Promise.all([work(), work(), work()]);
+    expect(most).toBe(1);
+    await expect(withOwnerLock(conn(A), async () => { throw new Error('boom'); })).rejects.toThrow('boom');
+    expect(await locks().countDocuments()).toBe(0);
+  });
+
+  test('a held lock is refused after the wait; an expired one is taken over', async () => {
+    await locks().insertOne({ _id: LOCK_ID, holder: 'other', expiresAt: new Date(Date.now() + 60000) });
+    const work = jest.fn(async () => 'done');
+    await expect(withOwnerLock(conn(A), work, { waitMs: 100 })).rejects.toMatchObject({ status: 409, code: 'OWNER_CHANGE_IN_PROGRESS' });
+    expect(work).not.toHaveBeenCalled();
+    expect((await locks().findOne({ _id: LOCK_ID })).holder).toBe('other');
+
+    await locks().updateOne({ _id: LOCK_ID }, { $set: { expiresAt: new Date(Date.now() - 1) } });
+    await expect(withOwnerLock(conn(A), work, { waitMs: 100 })).resolves.toBe('done');
+  });
+
+  test('each tenant has its own lock', async () => {
+    await locks().insertOne({ _id: LOCK_ID, holder: 'other', expiresAt: new Date(Date.now() + 60000) });
+    await expect(withOwnerLock(conn(B), async () => 'done', { waitMs: 0 })).resolves.toBe('done');
   });
 });

@@ -13,6 +13,9 @@ const userSchema = new mongoose.Schema(
     role: { type: String, enum: USER_ROLES, default: 'member' },
     // scrypt hash (see utils/password.js). Never selected or serialised by default.
     passwordHash: { type: String, select: false },
+    // Raised on every password change; tokens carry the value they were issued under.
+    // Absent means 0, so existing users and tokens need no migration.
+    tokenVersion: { type: Number, select: false },
   },
   { timestamps: true, collection: 'users', strict: 'throw', versionKey: false }
 );
@@ -24,6 +27,7 @@ userSchema.set('toJSON', {
     ret.id = String(ret._id);
     delete ret._id;
     delete ret.passwordHash;
+    delete ret.tokenVersion;
     return ret;
   },
 });

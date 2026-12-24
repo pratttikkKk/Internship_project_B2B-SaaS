@@ -17,10 +17,13 @@ Registration adds `status: "provisioning" | "failed"` and a `provisioning` sub-d
 ## Tenant database `tenant_<slug>`, collection `users`
 ```js
 { _id, name, email /* lowercased, unique within the tenant */, status: "active"|"inactive",
-  role: "owner"|"admin"|"member" /* default "member" */, passwordHash? /* scrypt, never returned */, createdAt, updatedAt }
+  role: "owner"|"admin"|"member" /* default "member" */, passwordHash? /* scrypt, never returned */,
+  tokenVersion? /* raised on every password change, never returned */, createdAt, updatedAt }
 ```
 MongoDB creates a tenant database when the first user is inserted. The service creates the unique `email`
 index in each tenant database.
+
+`workspace_locks` holds one short-lived document while an active owner is being removed; it is normally empty.
 
 ## Test databases
 `tenantos_test_master` and `tenant_test-*` are created and dropped by `npm test`.
