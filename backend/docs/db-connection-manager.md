@@ -134,6 +134,7 @@ Covered by `tenantConnectionManager.test.js`:
 1. Copy `backend/.env.example` to `backend/.env` and set `MONGO_URI` (local MongoDB, Docker or your own Atlas cluster).
 2. `cd backend && npm install && npm run dev`
 3. Seed demo tenants once: `npm run db:seed`, then `npm run db:check`.
+4. `npm run db:check` lists the tenants, opens a cached handle for each active one, and prints the connection cache stats (cached, created, reused, pool size, cache limit).
 
 Look for `[mongo] connected to ... master database "tenantos_master"` in the log.
 
@@ -146,6 +147,10 @@ Look for `[mongo] connected to ... master database "tenantos_master"` in the log
 | `Tenant not found` in the browser | The tenant is missing from the master DB; run `npm run db:seed`. |
 | `Invalid MONGO_MAX_POOL_SIZE configuration` | Value is not an integer between 1 and 500. |
 | `Refusing to open tenant connection` | Slug or dbName broke the naming rules above. |
+
+| `EADDRINUSE: address already in use :::4000` | An old backend is still running. Stop it with `lsof -ti :4000 \| xargs kill`, then start again. |
+| `Found another Vite dev process ... 5173` | An old frontend is still running. Run `lsof -ti :5173 \| xargs kill`, or close the old terminal. |
+| Works on one Wi-Fi, times out on another (Atlas) | Your public IP changed. Add it under Atlas, Network Access, Add Current IP Address. |
 
 ## Known limitations
 
