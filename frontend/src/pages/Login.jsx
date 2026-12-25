@@ -132,7 +132,12 @@ function Login() {
           display: flex;
           flex-direction: column;
           justify-content: center;
-          background: linear-gradient(135deg, #eeeaff, #d9d0ff, #a994ff);
+         background: linear-gradient(
+  135deg,
+  color-mix(in srgb, var(--tenant-primary) 10%, white),
+  color-mix(in srgb, var(--tenant-primary) 30%, white),
+  color-mix(in srgb, var(--tenant-primary) 50%, white)
+);
           overflow: hidden;
         }
 
@@ -158,9 +163,8 @@ function Login() {
         }
 
         .login-left h1 span {
-          color: #6934ed;
-        }
-
+  color: var(--tenant-primary);
+}
         .tagline {
           font-size: 18px;
           color: #29234e;
@@ -172,8 +176,8 @@ function Login() {
           width: 280px;
           height: 180px;
           border-radius: 25px;
-          background: linear-gradient(145deg, #7545ed, #3515a8);
-          box-shadow: 0 25px 45px #5733bb55;
+          background: linear-gradient(145deg, var(--tenant-primary), #3515a8);
+          box-shadow: 0 25px 45px color-mix(in srgb, var(--tenant-primary) 35%, transparent);
           display: flex;
           align-items: center;
           justify-content: center;
@@ -708,9 +712,23 @@ function Login() {
             </>
           ) : (
             <>
-              <div className="login-logo">
-                <span style={{ color: accentColor }}>◈</span> {displayLogo}
-              </div>
+             <div className="login-logo">
+  {tenant?.logoUrl ? (
+    <img
+      src={tenant.logoUrl}
+      alt={`${displayName} logo`}
+      style={{
+        width: "150px",
+        height: "45px",
+        objectFit: "contain",
+      }}
+    />
+  ) : (
+    <>
+      <span style={{ color: accentColor }}>◈</span> {displayLogo}
+    </>
+  )}
+</div>
 
               <h2>{tenant.welcomeMessage}</h2>
               <p className="login-subtitle">{tenant.description}</p>

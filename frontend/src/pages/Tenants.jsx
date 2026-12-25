@@ -91,8 +91,8 @@ function Tenants() {
               type="button"
               onClick={refreshTenant}
               style={{
-                background: "#f1ebff",
-                color: "#6338d6",
+                background: "color-mix(in srgb, var(--tenant-primary) 12%, white)",
+                color: "var(--tenant-primary)",
                 border: "none",
                 padding: "12px 18px",
                 borderRadius: "10px",
@@ -233,7 +233,7 @@ function Tenants() {
                   type="submit"
                   disabled={submitting}
                   style={{
-                    background: "#6338d6",
+                    background: "var(--tenant-primary)",
                     color: "white",
                     border: "none",
                     padding: "11px 20px",
@@ -247,8 +247,8 @@ function Tenants() {
                   type="button"
                   onClick={() => setShowRegisterForm(false)}
                   style={{
-                    background: "#f1ebff",
-                    color: "#6338d6",
+                    background: "color-mix(in srgb, var(--tenant-primary) 12%, white)",
+                    color: "var(--tenant-primary)",
                     border: "none",
                     padding: "11px 20px",
                     borderRadius: "8px",
@@ -299,7 +299,7 @@ function Tenants() {
             >
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                 <span style={{ color: "#827b91", fontSize: "14px" }}>{item[0]}</span>
-                <span style={{ background: "#f1ebff", padding: "9px", borderRadius: "10px" }}>{item[3]}</span>
+                <span style={{background: "color-mix(in srgb, var(--tenant-primary) 12%, white)", padding: "9px", borderRadius: "10px" }}>{item[3]}</span>
               </div>
               <h2 style={{ margin: "14px 0 5px", fontSize: "22px", textTransform: "capitalize" }}>
                 {item[1]}

@@ -97,7 +97,7 @@ function Projects() {
       ...newProject,
       id: `PRJ-${String(Date.now()).slice(-6)}`,
       startDate: new Date().toISOString().slice(0, 10),
-      color: "#6338d6",
+      color: "var(--tenant-primary)",
     };
 
     setProjects((current) => [...current, project]);
@@ -116,7 +116,7 @@ function Projects() {
 
   const statusStyle = (status) => {
     const styles = {
-      "In Progress": { background: "#ede9fe", color: "#6338d6" },
+     "In Progress": { background: "color-mix(in srgb, var(--tenant-primary) 12%, white)", color: "var(--tenant-primary)"},
       Completed: { background: "#dcfce7", color: "#15803d" },
       "On Hold": { background: "#fef3c7", color: "#b45309" },
       Planning: { background: "#dbeafe", color: "#1d4ed8" },
@@ -158,7 +158,7 @@ function Projects() {
           <button
             onClick={() => setShowAddForm(!showAddForm)}
             style={{
-              background: "linear-gradient(135deg,#7547e8,#5630c5)",
+              background: "var(--tenant-primary)",
               color: "white",
               border: "none",
               borderRadius: "10px",
@@ -183,7 +183,7 @@ function Projects() {
               title: "Total Projects",
               value: projects.length,
               icon: "📁",
-              color: "#6338d6"
+              color: "var(--tenant-primary)"
             },
             {
               title: "In Progress",
@@ -355,7 +355,7 @@ function Projects() {
               marginTop: "20px"
             }}>
               <button type="submit" style={{
-                background: "#6338d6",
+                background: "var(--tenant-primary)",
                 color: "white",
                 border: "none",
                 padding: "11px 20px",
@@ -510,7 +510,7 @@ function Projects() {
                         <div style={{
                           width: `${project.progress}%`,
                           height: "100%",
-                          background: "linear-gradient(90deg,#6338d6,#a78bfa)",
+                          background: "var(--tenant-primary)",
                           borderRadius: "10px"
                         }} />
                       </div>
@@ -533,8 +533,7 @@ function Projects() {
                       <button
                         onClick={() => setSelectedProject(project)}
                         style={{
-                          background: "#f0ebff",
-                          color: "#6338d6",
+                          background: "color-mix(in srgb, var(--tenant-primary) 12%, white)",color: "var(--tenant-primary)",
                           border: "none",
                           padding: "8px 13px",
                           borderRadius: "7px",
@@ -610,7 +609,7 @@ function Projects() {
                 </button>
               </div>
 
-              <h3 style={{ color: "#6338d6", marginBottom: "5px" }}>
+              <h3 style={{ color: "var(--tenant-primary)",marginBottom: "5px" }}>
                 {selectedProject.name}
               </h3>
 
@@ -642,7 +641,7 @@ function Projects() {
                 style={{
                   width: "100%",
                   marginTop: "20px",
-                  background: "#6338d6",
+                  background: "var(--tenant-primary)",
                   color: "white",
                   border: "none",
                   borderRadius: "9px",

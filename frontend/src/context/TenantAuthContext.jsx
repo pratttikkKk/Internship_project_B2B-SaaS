@@ -25,11 +25,21 @@ function writeStoredToken(slug, token, remember) {
 
 function normalizeTenant(raw) {
   if (!raw) return null;
+
   const branding = raw.branding || {};
+
+  const tenantLogos = {
+    acme: "/logos/acme.svg",
+    globex: "/logos/globex.svg",
+    "company-a": "/logos/company-a.svg",
+    "company-b": "/logos/company-b.svg",
+  };
+
   return {
     ...raw,
     primaryColor: branding.primaryColor || "#6338d6",
     logo: branding.logo || raw.name,
+    logoUrl: branding.logoUrl || tenantLogos[raw.slug] || null,
     welcomeMessage: branding.welcomeMessage || `Welcome to ${raw.name}`,
     description: branding.description || "Sign in to access your workspace",
   };
@@ -49,7 +59,19 @@ export function TenantAuthProvider({ children }) {
   const [token, setToken] = useState(() => readStoredToken(hostInfo.slug));
   const [user, setUser] = useState(null);
   const [authLoading, setAuthLoading] = useState(Boolean(hostInfo.slug && readStoredToken(hostInfo.slug)));
+useEffect(() => {
+  const root = document.documentElement;
 
+  root.style.setProperty(
+    "--tenant-primary",
+    tenant?.primaryColor || "#6338d6"
+  );
+
+  root.style.setProperty(
+    "--tenant-logo",
+    tenant?.logo || "TenantOS"
+  );
+}, [tenant]);
   const clearSession = useCallback(
     (slugOverride) => {
       const targetSlug = slugOverride || hostInfo.slug;

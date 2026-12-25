@@ -115,7 +115,7 @@ const formatRevenue = (amount) =>
 
         {/* Welcome Banner */}
 <div style={{
-  background: "linear-gradient(115deg, #302064 0%, #5835a8 55%, #7953d6 100%)",
+  background: "linear-gradient(115deg, color-mix(in srgb, var(--tenant-primary) 65%, #000) 0%, var(--tenant-primary) 55%, color-mix(in srgb, var(--tenant-primary) 78%, #fff) 100%)",
   padding: "30px",
   borderRadius: "20px",
   marginBottom: "24px",
@@ -127,7 +127,7 @@ const formatRevenue = (amount) =>
   gap: "20px",
   position: "relative",
   overflow: "hidden",
-  boxShadow: "0 8px 25px rgba(75, 45, 150, 0.18)"
+  boxShadow: "0 8px 25px color-mix(in srgb, var(--tenant-primary) 25%, transparent)"
 }}>
   <div style={{ position: "relative", zIndex: 1 }}>
     <span style={{
@@ -227,10 +227,10 @@ const formatRevenue = (amount) =>
   marginBottom: "24px"
 }}>
   {[
-    { title: "Tenant Users", value: userCount !== null ? String(userCount) : "—", change: activeUserCount !== null ? `${activeUserCount} active` : "Live DB", icon: "👥", note: "In isolated tenant DB", color: "#eeeaff", trend: "●", chart: [25, 40, 32, 55, 45, 70, 85] },
-    { title: "Workspace Status", value: tenant?.status ? tenant.status.toUpperCase() : "ACTIVE", change: tenant?.slug || "", icon: "🏢", note: "Master DB resolved", color: "#e6f7f0", trend: "✓", chart: [30, 45, 40, 65, 55, 75, 90] },
-    { title: "Tenant Roles", value: roleCount !== null ? String(roleCount) : "—", change: user?.role || "member", icon: "🛡️", note: "RBAC roles configured", color: "#fff2df", trend: "●", chart: [20, 35, 30, 60, 50, 75, 95] },
-    { title: "Monthly Revenue", value: "$24.8K", change: "+10.5%", icon: "💰", note: "Sample chart metric", color: "#e9f1ff", trend: "↗", chart: [25, 35, 45, 40, 65, 75, 90] }
+    { title: "Tenant Users", value: userCount !== null ? String(userCount) : "—", change: activeUserCount !== null ? `${activeUserCount} active` : "Live DB", icon: "👥", note: "In isolated tenant DB", color: "color-mix(in srgb, var(--tenant-primary) 14%, white)", trend: "●", chart: [25, 40, 32, 55, 45, 70, 85] },
+    { title: "Workspace Status", value: tenant?.status ? tenant.status.toUpperCase() : "ACTIVE", change: tenant?.slug || "", icon: "🏢", note: "Master DB resolved", color: "color-mix(in srgb, var(--tenant-primary) 14%, white)", trend: "✓", chart: [30, 45, 40, 65, 55, 75, 90] },
+    { title: "Tenant Roles", value: roleCount !== null ? String(roleCount) : "—", change: user?.role || "member", icon: "🛡️", note: "RBAC roles configured", color: "color-mix(in srgb, var(--tenant-primary) 14%, white)", trend: "●", chart: [20, 35, 30, 60, 50, 75, 95] },
+    { title: "Monthly Revenue", value: "$24.8K", change: "+10.5%", icon: "💰", note: "Sample chart metric", color: "color-mix(in srgb, var(--tenant-primary) 14%, white)", trend: "↗", chart: [25, 35, 45, 40, 65, 75, 90] }
   ].map((item) => (
     <div key={item.title} style={{
       background: "#ffffff",
@@ -313,7 +313,7 @@ const formatRevenue = (amount) =>
       style={{
         flex: 1,
         height: `${height}%`,
-        background: "#8055ed",
+        background: "var(--tenant-primary)",
         opacity: 0.35 + index * 0.09,
         borderRadius: "4px 4px 0 0",
         transition: "all 0.25s ease"
@@ -432,7 +432,7 @@ const formatRevenue = (amount) =>
       width: "9px",
       height: "9px",
       borderRadius: "50%",
-      background: "#7545ed"
+      background: "var(--tenant-primary)"
     }} />
     <small style={{ color: "#77748c" }}>Monthly revenue · Demo data</small>
   </div>
@@ -472,9 +472,9 @@ const formatRevenue = (amount) =>
             maxWidth: "38px",
             height: `${item.value}%`,
             minHeight: "12px",
-            background: "linear-gradient(180deg, #b69aff 0%, #7545ed 100%)",
+            background: "linear-gradient(180deg, color-mix(in srgb, var(--tenant-primary) 55%, white) 0%, var(--tenant-primary) 100%)",
             borderRadius: "7px 7px 2px 2px",
-            boxShadow: "0 4px 10px rgba(117,69,237,0.16)",
+            boxShadow: "0 4px 10px color-mix(in srgb, var(--tenant-primary) 20%, transparent)",
             transition: "all 0.25s ease",
             cursor: "pointer"
           }}
@@ -504,7 +504,7 @@ const formatRevenue = (amount) =>
     padding: "13px 15px",
     borderRadius: "10px",
     background: "#f7f4ff",
-    color: "#6338d6",
+    color: "var(--tenant-primary)",
     fontSize: "12px",
     lineHeight: 1.6
   }}>
@@ -562,8 +562,8 @@ const formatRevenue = (amount) =>
       height: "52px",
       flexShrink: 0,
       borderRadius: "15px",
-      background: "linear-gradient(135deg, #eeeaff, #dcd3ff)",
-      color: tenant?.primaryColor || "#6338d6",
+      background: "color-mix(in srgb, var(--tenant-primary) 15%, white)",
+      color: "var(--tenant-primary)",
       display: "flex",
       alignItems: "center",
       justifyContent: "center",
@@ -602,7 +602,7 @@ const formatRevenue = (amount) =>
       Subscription Plan
     </span>
     <strong style={{
-      color: "#6338d6",
+      color: "var(--tenant-primary)",
       background: "#f1edff",
       padding: "6px 11px",
       borderRadius: "7px",
@@ -669,7 +669,7 @@ const formatRevenue = (amount) =>
       <strong style={{ color: "#51466f", fontSize: "12px" }}>
         User Capacity
       </strong>
-      <span style={{ color: "#6338d6", fontSize: "12px", fontWeight: "bold" }}>
+      <span style={{   color: "var(--tenant-primary)", fontSize: "12px", fontWeight: "bold" }}>
         {userCount !== null ? userCount : "—"} / {maxUsers}
       </span>
     </div>
@@ -684,7 +684,7 @@ const formatRevenue = (amount) =>
       <div style={{
         width: `${capacityRatio}%`,
         height: "100%",
-        background: "linear-gradient(90deg, #a78bfa, #6338d6)",
+        background: "var(--tenant-primary)",
         borderRadius: "20px"
       }} />
     </div>
@@ -719,7 +719,7 @@ const formatRevenue = (amount) =>
       border: "none",
       borderRadius: "10px",
       color: "white",
-      background: "linear-gradient(90deg, #8055ed, #6338d6)",
+      background: "var(--tenant-primary)",
       cursor: "pointer",
       fontWeight: "bold",
       fontSize: "13px"
@@ -761,8 +761,8 @@ const formatRevenue = (amount) =>
     </div>
 
     <span style={{
-      background: "#f1edff",
-      color: "#7545ed",
+      background: "color-mix(in srgb, var(--tenant-primary) 12%, white)",
+      color: "var(--tenant-primary)",
       padding: "7px 10px",
       borderRadius: "8px",
       fontSize: "11px",
@@ -778,7 +778,7 @@ const formatRevenue = (amount) =>
     gap: "13px"
   }}>
     {[
-      ["👤", "Add New User", "Invite team members", "/users", "#eeeaff", "#7545ed"],
+      ["👤", "Add New User", "Invite team members", "/users", "color-mix(in srgb, var(--tenant-primary) 12%, white)", "var(--tenant-primary)"],
       ["📁", "Create Project", "Start a new project", "/projects", "#e8f7ef", "#159b72"],
       ["📊", "View Analytics", "Explore performance", "/analytics", "#e9f1ff", "#3478d4"],
       ["⚙️", "Platform Settings", "Manage preferences", "/settings", "#fff2df", "#d58a27"]
@@ -788,8 +788,8 @@ const formatRevenue = (amount) =>
         onClick={() => navigate(path)}
         onMouseEnter={(e) => {
           e.currentTarget.style.transform = "translateY(-4px)";
-          e.currentTarget.style.boxShadow = "0 8px 18px rgba(99,56,214,0.12)";
-          e.currentTarget.style.borderColor = "#cfc0ff";
+          e.currentTarget.style.boxShadow = "0 8px 18px color-mix(in srgb, var(--tenant-primary) 18%, transparent)";
+          e.currentTarget.style.borderColor = "var(--tenant-primary)";
         }}
         onMouseLeave={(e) => {
           e.currentTarget.style.transform = "translateY(0)";
@@ -891,8 +891,8 @@ const formatRevenue = (amount) =>
       </p>
     </div>
     <span style={{
-      color: "#7046d3",
-      background: "#f1edff",
+      color: "var(--tenant-primary)",
+      background: "color-mix(in srgb, var(--tenant-primary) 12%, white)",
       padding: "8px 13px",
       borderRadius: "9px",
       fontSize: "11px",
@@ -908,7 +908,7 @@ const formatRevenue = (amount) =>
       team: "Sarah Wilson · Alex Morgan",
       progress: 78,
       status: "In Progress",
-      color: "#7046d3"
+      color: "var(--tenant-primary)"
     },
     {
       name: "Mobile App Development",
@@ -928,7 +928,7 @@ const formatRevenue = (amount) =>
     <div
       key={project.name}
       onMouseEnter={(e) => {
-        e.currentTarget.style.background = "#faf9ff";
+        e.currentTarget.style.background = "color-mix(in srgb, var(--tenant-primary) 5%, white)";
         e.currentTarget.style.transform = "translateX(4px)";
       }}
       onMouseLeave={(e) => {
@@ -1045,8 +1045,8 @@ const formatRevenue = (amount) =>
     </div>
 
     <span style={{
-      background: "#f1edff",
-      color: "#7046d3",
+      background: "color-mix(in srgb, var(--tenant-primary) 12%, white)",
+      color: "var(--tenant-primary)",
       padding: "7px 12px",
       borderRadius: "20px",
       fontSize: "11px",
@@ -1114,9 +1114,9 @@ const formatRevenue = (amount) =>
           initials: "DL",
           time: "Yesterday, 04:15 PM",
           status: "Updated",
-          color: "#f1eaff",
-          statusColor: "#7046d3",
-          statusBg: "#f1edff"
+          color: "color-mix(in srgb, var(--tenant-primary) 12%, white)",
+          statusColor: "var(--tenant-primary)",
+          statusBg: "color-mix(in srgb, var(--tenant-primary) 12%, white)"
         },
         {
           icon: "📊",
@@ -1134,9 +1134,9 @@ const formatRevenue = (amount) =>
         <tr
   key={item.activity}
   onMouseEnter={(e) => {
-    e.currentTarget.style.background = "#faf9ff";
+    e.currentTarget.style.background = "color-mix(in srgb, var(--tenant-primary) 5%, white)";
     e.currentTarget.style.transform = "translateX(5px)";
-    e.currentTarget.style.boxShadow = "0 4px 12px rgba(99,56,214,0.08)";
+    e.currentTarget.style.boxShadow = "0 4px 12px color-mix(in srgb, var(--tenant-primary) 12%, transparent)";
   }}
   onMouseLeave={(e) => {
     e.currentTarget.style.background = "#ffffff";
@@ -1199,8 +1199,8 @@ const formatRevenue = (amount) =>
                 width: "30px",
                 height: "30px",
                 borderRadius: "50%",
-                background: "#eeeaff",
-                color: "#7046d3",
+                background: "color-mix(in srgb, var(--tenant-primary) 12%, white)",
+                color: "var(--tenant-primary)",
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",

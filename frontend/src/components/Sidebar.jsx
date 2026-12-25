@@ -22,7 +22,10 @@ function Sidebar() {
           width: 250px;
           height: 100vh;
           min-height: 100vh;
-          background: linear-gradient(180deg, #21194b, #171235);
+          background: linear-gradient(180deg,
+          color-mix(in srgb, var(--tenant-primary) 75%, #171235),
+          color-mix(in srgb, var(--tenant-primary) 45%, #171235)
+          );
           color: white;
           padding: 25px 18px;
           box-sizing: border-box;
@@ -90,11 +93,10 @@ function Sidebar() {
         }
 
         .sidebar-link.active {
-          background: linear-gradient(90deg, #8055ed, #6338d6);
-          color: white;
-          box-shadow: 0 6px 18px #6338d655;
-        }
-
+  background: var(--tenant-primary);
+  color: white;
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--tenant-primary) 40%, transparent);
+}
         .sidebar-icon {
           width: 22px;
           font-size: 19px;
@@ -119,13 +121,29 @@ function Sidebar() {
       `}</style>
 
       <div className="sidebar-brand">
-        <div
-          className="sidebar-brand-icon"
-          style={tenant?.primaryColor ? { background: tenant.primaryColor } : undefined}
-        >
-          ◈
-        </div>
-        <h2>{tenant?.logo || "TenantOS"}</h2>
+       {tenant?.logoUrl ? (
+  <img
+    src={tenant.logoUrl}
+    alt={`${tenant?.name || "TenantOS"} logo`}
+    style={{
+      width: "150px",
+      height: "50px",
+      objectFit: "contain",
+      margin: "10px auto",
+      display: "block",
+    }}
+  />
+) : (
+  <>
+    <div
+      className="sidebar-brand-icon"
+      style={tenant?.primaryColor ? { background: tenant.primaryColor } : undefined}
+    >
+      ◈
+    </div>
+    <h2>{tenant?.logo || "TenantOS"}</h2>
+  </>
+)}
       </div>
 
       <p className="sidebar-label">MAIN MENU</p>
