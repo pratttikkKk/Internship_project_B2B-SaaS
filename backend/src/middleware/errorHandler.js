@@ -2,6 +2,14 @@
 const AppError = require('../utils/AppError');
 const config = require('../config/env');
 
+// MongoDB driver error classes that mean "database unreachable", not "bad code or data".
+const DB_UNAVAILABLE_ERRORS = new Set([
+  'MongoServerSelectionError',
+  'MongoNetworkError',
+  'MongoNetworkTimeoutError',
+  'MongoNotConnectedError',
+]);
+
 function notFound(req, res, next) {
   next(new AppError(404, 'ROUTE_NOT_FOUND', 'Route not found'));
 }
@@ -21,6 +29,10 @@ function errorHandler(err, req, res, next) {
     status = 413; code = 'PAYLOAD_TOO_LARGE'; message = 'Request body is too large';
   } else if (err.code === 11000) {
     status = 409; code = 'DUPLICATE'; message = 'A record with the same unique value already exists';
+  } else if (DB_UNAVAILABLE_ERRORS.has(err.name)) {
+    // Transient connectivity failure (master or tenant DB). Message stays generic:
+    // driver messages can contain host names, so they are logged, never returned.
+    status = 503; code = 'DATABASE_UNAVAILABLE'; message = 'The service is temporarily unavailable. Please try again.';
   } else if (err.name === 'ValidationError') {
     status = 400; code = 'VALIDATION_ERROR'; message = 'Validation failed';
     details = Object.values(err.errors || {}).map((e) => ({ field: e.path, message: e.message }));

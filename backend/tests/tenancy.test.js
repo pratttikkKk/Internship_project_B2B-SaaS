@@ -8,6 +8,8 @@ const { setupTestDatabases, teardownTestDatabases } = require('./helpers');
 
 const app = createApp();
 const asTenant = (slug) => ({ 'X-Tenant-Slug': slug });
+// POST /api/users requires an administrator-supplied initial password.
+const PW = 'StrongPassword123!';
 
 async function createTenantOwnerToken(slug, tenantId) {
   const conn = getTenantConnection({ slug, dbName: `tenant_${slug}` });
@@ -121,8 +123,8 @@ describe('tenant data isolation', () => {
     tokenA = await createTenantOwnerToken('test-company-a', tA.id);
     tokenB = await createTenantOwnerToken('test-company-b', tB.id);
 
-    userA = (await request(app).post('/api/users').set(asTenant('test-company-a')).set('Authorization', `Bearer ${tokenA}`).send({ name: 'Alice A', email: 'alice@a.test' })).body.data;
-    userB = (await request(app).post('/api/users').set(asTenant('test-company-b')).set('Authorization', `Bearer ${tokenB}`).send({ name: 'Bob B', email: 'bob@b.test' })).body.data;
+    userA = (await request(app).post('/api/users').set(asTenant('test-company-a')).set('Authorization', `Bearer ${tokenA}`).send({ name: 'Alice A', email: 'alice@a.test', password: PW })).body.data;
+    userB = (await request(app).post('/api/users').set(asTenant('test-company-b')).set('Authorization', `Bearer ${tokenB}`).send({ name: 'Bob B', email: 'bob@b.test', password: PW })).body.data;
   });
 
   test('users are created in their own tenant', () => {
@@ -161,9 +163,9 @@ describe('tenant data isolation', () => {
   });
 
   test('the same email may exist in two tenants (per-tenant uniqueness)', async () => {
-    const res = await request(app).post('/api/users').set(asTenant('test-company-b')).set('Authorization', `Bearer ${tokenB}`).send({ name: 'Alice in B', email: 'alice@a.test' });
+    const res = await request(app).post('/api/users').set(asTenant('test-company-b')).set('Authorization', `Bearer ${tokenB}`).send({ name: 'Alice in B', email: 'alice@a.test', password: PW });
     expect(res.status).toBe(201);
-    const dup = await request(app).post('/api/users').set(asTenant('test-company-b')).set('Authorization', `Bearer ${tokenB}`).send({ name: 'Dup', email: 'ALICE@a.test' });
+    const dup = await request(app).post('/api/users').set(asTenant('test-company-b')).set('Authorization', `Bearer ${tokenB}`).send({ name: 'Dup', email: 'ALICE@a.test', password: PW });
     expect(dup.status).toBe(409);
   });
 
@@ -188,7 +190,7 @@ describe('input validation', () => {
     const res = await post({});
     expect(res.status).toBe(400);
     expect(res.body.error.code).toBe('VALIDATION_ERROR');
-    expect(res.body.error.details.map((d) => d.field).sort()).toEqual(['email', 'name']);
+    expect(res.body.error.details.map((d) => d.field).sort()).toEqual(['email', 'name', 'password']);
   });
 
   test('rejects tenant-routing fields in the body', async () => {

@@ -1,7 +1,9 @@
 'use strict';
 require('dotenv').config({ quiet: true });
 
-const NODE_ENV = process.env.NODE_ENV || 'development';
+const { resolveNodeEnv, assertProductionSecrets, DEV_JWT_SECRET } = require('./envRules');
+
+const NODE_ENV = resolveNodeEnv(process.env.NODE_ENV);
 const isDevLike = NODE_ENV === 'development' || NODE_ENV === 'test';
 
 const toBool = (v, def = false) => (v === undefined ? def : String(v).toLowerCase() === 'true');
@@ -34,7 +36,7 @@ const config = Object.freeze({
   maxPoolSize: Number(process.env.MONGO_MAX_POOL_SIZE) || 20,
   serverSelectionTimeoutMS: Number(process.env.MONGO_SERVER_SELECTION_TIMEOUT_MS) || 10000,
   corsAllowSubdomains: toBool(process.env.CORS_ALLOW_SUBDOMAINS, false),
-  jwtSecret: process.env.JWT_SECRET || (isDevLike ? 'dev-only-insecure-jwt-secret-change-in-prod' : ''),
+  jwtSecret: process.env.JWT_SECRET || (isDevLike ? DEV_JWT_SECRET : ''),
   jwtExpiresInSec: Number(process.env.JWT_EXPIRES_IN_SEC) || 3600,
   rateLimitWindowMs: Number(process.env.RATE_LIMIT_WINDOW_MS) || 15 * 60 * 1000,
   rateLimitLoginMax: Number(process.env.RATE_LIMIT_LOGIN_MAX) || 10,
@@ -48,12 +50,11 @@ if (!Number.isInteger(config.maxPoolSize) || config.maxPoolSize < 1 || config.ma
   throw new Error(`Invalid MONGO_MAX_POOL_SIZE configuration: ${process.env.MONGO_MAX_POOL_SIZE}`);
 }
 if (NODE_ENV === 'production' && !process.env.JEST_WORKER_ID) {
-  if (!process.env.MONGO_URI) {
-    throw new Error('MONGO_URI must be explicitly set in production');
-  }
-  if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) {
-    throw new Error('JWT_SECRET (at least 32 characters) must be explicitly set in production');
-  }
+  assertProductionSecrets(process.env);
+}
+// Defence in depth: whatever the env, production never runs on the dev secret.
+if (NODE_ENV === 'production' && config.jwtSecret === DEV_JWT_SECRET) {
+  throw new Error('JWT_SECRET must not be the development fallback secret in production');
 }
 
 module.exports = config;

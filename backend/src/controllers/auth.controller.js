@@ -11,7 +11,7 @@ async function login(req, res) {
   }
 
   const User = getUserModel(req.db);
-  const user = await User.findOne({ email: email.trim().toLowerCase() }).select('+passwordHash');
+  const user = await User.findOne({ email: email.trim().toLowerCase() }).select('+passwordHash +tokenVersion');
   if (!user || user.status !== 'active' || !user.passwordHash) {
     throw new AppError(401, 'INVALID_CREDENTIALS', 'Invalid email or password');
   }
@@ -26,6 +26,7 @@ async function login(req, res) {
     tenantId: req.tenant.id,
     tenantSlug: req.tenant.slug,
     role: user.role,
+    tokenVersion: user.tokenVersion || 0,
   });
 
   res.json({

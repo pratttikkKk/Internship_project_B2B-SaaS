@@ -8,10 +8,27 @@ const ALL_PERMISSIONS = Object.freeze([
   'users.delete',
   'roles.read',
   'roles.manage',
+  'branding.manage',
 ]);
 
+/**
+ * Permissions only the built-in owner role may hold. They can never be granted to a
+ * custom role, so "owner-only" stays true even once custom roles become assignable.
+ */
+const OWNER_ONLY_PERMISSIONS = Object.freeze(['branding.manage']);
+
 const DEFAULT_ROLE_PERMISSIONS = Object.freeze({
-  owner: [...ALL_PERMISSIONS],
+  // Explicit list, not [...ALL_PERMISSIONS]: a permission added later reaches owners
+  // only when someone deliberately adds it here.
+  owner: [
+    'users.read',
+    'users.create',
+    'users.update',
+    'users.delete',
+    'roles.read',
+    'roles.manage',
+    'branding.manage',
+  ],
   admin: ['users.read', 'users.create', 'users.update', 'users.delete', 'roles.read'],
   member: ['users.read'],
 });
@@ -47,4 +64,20 @@ function getRoleModel(conn) {
   return conn.models.Role || conn.model('Role', roleSchema);
 }
 
-module.exports = { getRoleModel, ALL_PERMISSIONS, DEFAULT_ROLE_PERMISSIONS };
+/** Built-in role names: reserved, never creatable, modifiable or deletable through the API. */
+const BUILT_IN_ROLES = Object.freeze(Object.keys(DEFAULT_ROLE_PERMISSIONS));
+
+/** Effective permissions of a role: the tenant's stored role first, then the built-in defaults. */
+async function getRolePermissions(Role, roleName) {
+  const doc = await Role.findOne({ name: roleName });
+  return doc ? [...doc.permissions] : [...(DEFAULT_ROLE_PERMISSIONS[roleName] || [])];
+}
+
+module.exports = {
+  getRoleModel,
+  getRolePermissions,
+  ALL_PERMISSIONS,
+  OWNER_ONLY_PERMISSIONS,
+  DEFAULT_ROLE_PERMISSIONS,
+  BUILT_IN_ROLES,
+};

@@ -12,6 +12,11 @@ const ALL_PERMISSIONS = [
   "roles.manage",
 ];
 
+// Built-in role names the backend protects (403 SYSTEM_ROLE on edit/delete, 400 ROLE_RESERVED on create).
+const BUILT_IN_ROLES = ["owner", "admin", "member"];
+
+const isProtectedRole = (role) => Boolean(role.isSystem) || BUILT_IN_ROLES.includes(role.name);
+
 function Roles() {
   const { hostInfo, tenant, token, user, hasPermission } = useTenantAuth();
   const canManage = hasPermission("roles.manage");
@@ -58,10 +63,15 @@ function Roles() {
     e.preventDefault();
     setError("");
     setStatusMsg("");
+    const roleName = newRoleName.trim().toLowerCase();
+    if (BUILT_IN_ROLES.includes(roleName)) {
+      setError(`"${roleName}" is a reserved built-in role name. Choose a different name.`);
+      return;
+    }
     setSubmitting(true);
     try {
       await api.createRole(hostInfo, token, {
-        name: newRoleName.trim().toLowerCase(),
+        name: roleName,
         permissions: newRolePerms,
       });
       setNewRoleName("");
@@ -76,7 +86,7 @@ function Roles() {
   }
 
   async function handleToggleExistingPerm(role, perm) {
-    if (!canManage || role.name === user?.role) return;
+    if (!canManage || role.name === user?.role || isProtectedRole(role)) return;
     setError("");
     setStatusMsg("");
     const updated = role.permissions.includes(perm)
@@ -241,6 +251,7 @@ function Roles() {
           <div style={{ display: "grid", gap: "14px" }}>
             {roles.map((role) => {
               const isOwnRole = role.name === user?.role;
+              const isProtected = isProtectedRole(role);
               return (
                 <div
                   key={role.id || role.name}
@@ -254,7 +265,7 @@ function Roles() {
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "10px" }}>
                     <div>
                       <strong style={{ fontSize: "15px", textTransform: "capitalize" }}>{role.name}</strong>
-                      {role.isSystem && (
+                      {isProtected && (
                         <span
                           style={{
                             marginLeft: "8px",
@@ -265,20 +276,47 @@ function Roles() {
                             color: "#5b21b6",
                           }}
                         >
-                          System
+                          System · Read-only
                         </span>
                       )}
                       {isOwnRole && (
                         <span style={{ marginLeft: "8px", fontSize: "11px", color: "#6b6682" }}>
-                          (Your current role — self-edit protected)
+                          (Your current role)
                         </span>
                       )}
                     </div>
                   </div>
 
+                  {isProtected && (
+                    <p style={{ color: "#827b91", fontSize: "12px", margin: "0 0 10px" }}>
+                      Built-in system role. Its permissions are fixed and cannot be edited or deleted.
+                    </p>
+                  )}
+
                   <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
                     {ALL_PERMISSIONS.map((perm) => {
                       const granted = role.permissions.includes(perm);
+                      if (isProtected) {
+                        // Read-only label, not a disabled button, so it never looks editable.
+                        return (
+                          <span
+                            key={perm}
+                            aria-label={`${perm}: ${granted ? "granted" : "not granted"}`}
+                            style={{
+                              padding: "6px 10px",
+                              borderRadius: "8px",
+                              fontSize: "12px",
+                              border: "1px solid",
+                              borderColor: granted ? "#c4b5fd" : "#eeeaf5",
+                              background: granted ? "#f5f3ff" : "transparent",
+                              color: granted ? "#4c1d95" : "#a39fb5",
+                            }}
+                          >
+                            {granted ? "✓ " : ""}
+                            {perm}
+                          </span>
+                        );
+                      }
                       const editable = canManage && !isOwnRole && hasPermission(perm);
                       return (
                         <button
