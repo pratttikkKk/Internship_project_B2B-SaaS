@@ -69,6 +69,15 @@ export const api = {
       sendTenantHeader: tenantCtx.source === "query",
     }),
 
+  updateBranding: (tenantCtx, token, data) =>
+    apiRequest("/api/tenant/branding", {
+      method: "PATCH",
+      body: data,
+      token,
+      tenantSlug: tenantCtx.slug,
+      sendTenantHeader: tenantCtx.source === "query",
+    }),
+
   registerCompany: (data) =>
     apiRequest("/api/companies/register", {
       method: "POST",
@@ -113,6 +122,23 @@ export const api = {
       sendTenantHeader: tenantCtx.source === "query",
     }),
 
+  updateUser: (tenantCtx, token, id, data) =>
+    apiRequest(`/api/users/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      body: data,
+      token,
+      tenantSlug: tenantCtx.slug,
+      sendTenantHeader: tenantCtx.source === "query",
+    }),
+
+  deleteUser: (tenantCtx, token, id) =>
+    apiRequest(`/api/users/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+      token,
+      tenantSlug: tenantCtx.slug,
+      sendTenantHeader: tenantCtx.source === "query",
+    }),
+
   listRoles: (tenantCtx, token) =>
     apiRequest("/api/roles", {
       token,
@@ -133,6 +159,14 @@ export const api = {
     apiRequest(`/api/roles/${encodeURIComponent(roleName)}`, {
       method: "PATCH",
       body: data,
+      token,
+      tenantSlug: tenantCtx.slug,
+      sendTenantHeader: tenantCtx.source === "query",
+    }),
+
+  deleteRole: (tenantCtx, token, roleName) =>
+    apiRequest(`/api/roles/${encodeURIComponent(roleName)}`, {
+      method: "DELETE",
       token,
       tenantSlug: tenantCtx.slug,
       sendTenantHeader: tenantCtx.source === "query",

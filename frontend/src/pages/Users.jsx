@@ -19,8 +19,10 @@ function initialPasswordProblem(pw) {
 }
 
 function Users() {
-  const { hostInfo, tenant, token, hasPermission } = useTenantAuth();
+  const { hostInfo, tenant, token, user: currentUser, hasPermission } = useTenantAuth();
   const canCreate = hasPermission("users.create");
+  const canUpdate = hasPermission("users.update");
+  const canDelete = hasPermission("users.delete");
 
   const [users, setUsers] = useState([]);
   const [totalUsers, setTotalUsers] = useState(0);
@@ -119,6 +121,30 @@ function Users() {
       setError(err.message || "Failed to fetch user details");
     } finally {
       setDetailLoading(false);
+    }
+  }
+
+  async function handleToggleStatus(targetUser) {
+    setError("");
+    const nextStatus = targetUser.status === "active" ? "inactive" : "active";
+    try {
+      const res = await api.updateUser(hostInfo, token, targetUser.id, { status: nextStatus });
+      setUsers((prev) => prev.map((u) => (u.id === targetUser.id ? res.data : u)));
+      if (selectedUser?.id === targetUser.id) setSelectedUser(res.data);
+    } catch (err) {
+      setError(err.message || "Failed to update user status");
+    }
+  }
+
+  async function handleDeleteUser(targetUser) {
+    setError("");
+    try {
+      await api.deleteUser(hostInfo, token, targetUser.id);
+      setUsers((prev) => prev.filter((u) => u.id !== targetUser.id));
+      setTotalUsers((c) => Math.max(0, c - 1));
+      if (selectedUser?.id === targetUser.id) setSelectedUser(null);
+    } catch (err) {
+      setError(err.message || "Failed to delete user");
     }
   }
 
@@ -482,20 +508,54 @@ function Users() {
                   </td>
 
                   <td style={{ padding: "16px 12px" }}>
-                    <button
-                      onClick={() => handleViewUser(user.id)}
-                      disabled={detailLoading}
-                      style={{
-                        border: "1px solid #e4dcf8",
-                        background: "white",
-                        color: "var(--tenant-primary)",
-                        padding: "7px 12px",
-                        borderRadius: "7px",
-                        cursor: "pointer",
-                      }}
-                    >
-                      View
-                    </button>
+                    <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                      <button
+                        onClick={() => handleViewUser(user.id)}
+                        disabled={detailLoading}
+                        style={{
+                          border: "1px solid #e4dcf8",
+                          background: "white",
+                          color: "var(--tenant-primary)",
+                          padding: "7px 12px",
+                          borderRadius: "7px",
+                          cursor: "pointer",
+                        }}
+                      >
+                        View
+                      </button>
+                      {canUpdate && user.id !== currentUser?.id && (
+                        <button
+                          onClick={() => handleToggleStatus(user)}
+                          style={{
+                            border: "1px solid #e4dcf8",
+                            background: "#faf9fd",
+                            color: "#51466f",
+                            padding: "7px 10px",
+                            borderRadius: "7px",
+                            cursor: "pointer",
+                            fontSize: "12px",
+                          }}
+                        >
+                          {user.status === "active" ? "Deactivate" : "Activate"}
+                        </button>
+                      )}
+                      {canDelete && user.id !== currentUser?.id && (
+                        <button
+                          onClick={() => handleDeleteUser(user)}
+                          style={{
+                            border: "1px solid #fecaca",
+                            background: "#fef2f2",
+                            color: "#b91c1c",
+                            padding: "7px 10px",
+                            borderRadius: "7px",
+                            cursor: "pointer",
+                            fontSize: "12px",
+                          }}
+                        >
+                          Delete
+                        </button>
+                      )}
+                    </div>
                   </td>
                 </tr>
               ))}

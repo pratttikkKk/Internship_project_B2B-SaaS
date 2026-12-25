@@ -4,17 +4,17 @@ Collaborative internship project implementing a multi-tenant B2B SaaS web applic
 
 ---
 
-## Week 1 Architecture (Completed & Integrated)
+## Week 1 & Week 2 Architecture (Completed & Integrated)
 
-1. **Backend Tenant Resolution (Express + Master DB):**
+1. **Week 1 — Tenant Resolution & Wildcard UI:**
    - Express resolves the active tenant from wildcard subdomains (`<slug>.<BASE_DOMAIN>` in production, or `<slug>.localhost` / dev `X-Tenant-Slug` header in development).
    - The Master MongoDB registry (`tenantos_master.tenants`) maps each subdomain `slug` to its isolated tenant database (`tenant_<slug>`) and branding/subscription metadata.
-   - `tenantConnectionManager` derives and caches per-tenant Mongoose database handles (`useDb`) with strict slug-ownership checks and LRU eviction.
-2. **Frontend Wildcard UI (React Router + `window.location.host`):**
-   - React Router + `TenantAuthProvider` read `window.location.host` (or optional `?tenant=<slug>` query override for local testing) and query `GET /api/tenant` to resolve the workspace from the Master DB.
-   - Displays the tenant-branded login screen (`ACME Technologies`, `Globex Solutions`, `Company A`, `Company B`, or any newly provisioned tenant), handles unknown/inactive subdomains (`404`/`403`), and authenticates against `POST /api/auth/login` + `GET /api/auth/me`.
-3. **RBAC & Workspace Management:**
-   - Protected workspace routes (`/dashboard`, `/tenants`, `/users`, `/roles`, `/projects`, `/analytics`, `/settings`) enforce tenant-bound JWT authentication and RBAC permissions (`users.read`, `users.create`, `roles.read`, `roles.manage`).
+   - React Router + `TenantAuthProvider` read `window.location.host` (or optional `?tenant=<slug>` query override) and query `GET /api/tenant` to display the tenant-branded login screen or handle unknown/inactive subdomains (`404`/`403`).
+2. **Week 2 — Data Segregation, Pooling & Dynamic Theming (White-Labeling UI):**
+   - **Data Segregation & Pooling:** `masterConnection` opens one shared Mongoose socket pool (`MONGO_MAX_POOL_SIZE`, default `20`), and `tenantConnectionManager` derives and caches per-tenant database handles (`useDb`) with strict `tenant_<slug>` validation, slug-ownership verification, and LRU eviction (`MAX_TENANT_CONNECTIONS`). Cross-tenant tokens (`403 TENANT_MISMATCH`) and cross-tenant DB queries are blocked.
+   - **Dynamic Theming & White-Labeling:** `TenantAuthContext` fetches the tenant's brand settings from `GET /api/tenant` and updates global CSS variables (`--tenant-primary`, `--tenant-logo`, `--tenant-logo-url`) and dynamic SVG/text logos across every page. Owners (`branding.manage`) can live-update branding via `PATCH /api/tenant/branding` on `/tenants`.
+3. **RBAC & User/Role Management:**
+   - Protected workspace routes (`/dashboard`, `/tenants`, `/users`, `/roles`, `/projects`, `/analytics`, `/settings`) enforce tenant-bound JWT authentication and RBAC permissions (`users.read`, `users.create`, `users.update`, `users.delete`, `roles.read`, `roles.manage`, `branding.manage`).
 
 ---
 
@@ -167,11 +167,15 @@ Base path `/api` (see [backend/docs/API.md](./backend/docs/API.md) for full deta
 | `GET` | `/api/health` | No | Public | Server & Master DB health check |
 | `POST` | `/api/companies/register` | No | Public (rate-limited) | Provision a new tenant & dedicated DB |
 | `GET` | `/api/tenant` | Yes | Public (tenant-scoped) | Resolve tenant metadata & branding by subdomain |
+| `PATCH` | `/api/tenant/branding` | Yes | `branding.manage` | Owner-only update of branding (primaryColor, logo, logoUrl, copy) |
 | `POST` | `/api/auth/login` | Yes | Public (rate-limited) | Issue tenant-bound JWT token |
 | `GET` | `/api/auth/me` | Yes | Bearer JWT | Validate session & return user + RBAC permissions |
 | `GET` | `/api/users` | Yes | `users.read` | List users in current tenant DB |
 | `POST` | `/api/users` | Yes | `users.create` | Create user in current tenant DB |
 | `GET` | `/api/users/:id` | Yes | `users.read` | Fetch single user in current tenant DB |
+| `PATCH` | `/api/users/:id` | Yes | `users.update` | Update user name, role, status, or password |
+| `DELETE` | `/api/users/:id` | Yes | `users.delete` | Delete user in current tenant DB |
 | `GET` | `/api/roles` | Yes | `roles.read` | List tenant roles |
-| `POST` | `/api/roles` | Yes | `roles.manage` | Create tenant role |
-| `PATCH` | `/api/roles/:name` | Yes | `roles.manage` | Update role permissions |
+| `POST` | `/api/roles` | Yes | `roles.manage` | Create custom tenant role |
+| `PATCH` | `/api/roles/:name` | Yes | `roles.manage` | Update custom role permissions |
+| `DELETE` | `/api/roles/:name` | Yes | `roles.manage` | Delete unused custom role |

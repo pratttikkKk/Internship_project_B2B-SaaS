@@ -10,7 +10,11 @@ const ALL_PERMISSIONS = [
   "users.delete",
   "roles.read",
   "roles.manage",
+  "branding.manage",
 ];
+
+// Permissions reserved exclusively for the built-in owner role.
+const OWNER_ONLY_PERMISSIONS = ["branding.manage"];
 
 // Built-in role names the backend protects (403 SYSTEM_ROLE on edit/delete, 400 ROLE_RESERVED on create).
 const BUILT_IN_ROLES = ["owner", "admin", "member"];
@@ -86,7 +90,7 @@ function Roles() {
   }
 
   async function handleToggleExistingPerm(role, perm) {
-    if (!canManage || role.name === user?.role || isProtectedRole(role)) return;
+    if (!canManage || role.name === user?.role || isProtectedRole(role) || OWNER_ONLY_PERMISSIONS.includes(perm)) return;
     setError("");
     setStatusMsg("");
     const updated = role.permissions.includes(perm)
@@ -99,6 +103,19 @@ function Roles() {
       setStatusMsg(`Updated permissions for "${role.name}".`);
     } catch (err) {
       setError(err.message || "Could not update role permissions");
+    }
+  }
+
+  async function handleDeleteRole(roleName) {
+    if (!canManage) return;
+    setError("");
+    setStatusMsg("");
+    try {
+      await api.deleteRole(hostInfo, token, roleName);
+      setRoles((prev) => prev.filter((r) => r.name !== roleName));
+      setStatusMsg(`Deleted role "${roleName}".`);
+    } catch (err) {
+      setError(err.message || "Could not delete role");
     }
   }
 
@@ -193,11 +210,13 @@ function Roles() {
 
             <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", marginTop: "14px" }}>
               {ALL_PERMISSIONS.map((perm) => {
-                const actorHas = hasPermission(perm);
+                const isOwnerOnly = OWNER_ONLY_PERMISSIONS.includes(perm);
+                const actorHas = hasPermission(perm) && !isOwnerOnly;
                 const checked = newRolePerms.includes(perm);
                 return (
                   <label
                     key={perm}
+                    title={isOwnerOnly ? "Reserved for the built-in owner role" : undefined}
                     style={{
                       display: "flex",
                       alignItems: "center",
@@ -218,6 +237,7 @@ function Roles() {
                       onChange={() => toggleNewRolePerm(perm)}
                     />
                     <code>{perm}</code>
+                    {isOwnerOnly && <span style={{ fontSize: "10px", color: "#827b91" }}>(owner-only)</span>}
                   </label>
                 );
               })}
@@ -285,6 +305,23 @@ function Roles() {
                         </span>
                       )}
                     </div>
+                    {canManage && !isProtected && (
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteRole(role.name)}
+                        style={{
+                          border: "1px solid #fecaca",
+                          background: "#fef2f2",
+                          color: "#b91c1c",
+                          padding: "5px 10px",
+                          borderRadius: "7px",
+                          fontSize: "12px",
+                          cursor: "pointer",
+                        }}
+                      >
+                        Delete
+                      </button>
+                    )}
                   </div>
 
                   {isProtected && (
@@ -317,7 +354,7 @@ function Roles() {
                           </span>
                         );
                       }
-                      const editable = canManage && !isOwnRole && hasPermission(perm);
+                      const editable = canManage && !isOwnRole && !OWNER_ONLY_PERMISSIONS.includes(perm) && hasPermission(perm);
                       return (
                         <button
                           key={perm}

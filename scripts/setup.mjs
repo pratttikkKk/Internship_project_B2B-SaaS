@@ -53,6 +53,7 @@ const mongoUp = await new Promise((resolve) => {
 if (mongoUp) {
   log('MongoDB is reachable at 127.0.0.1:27017 — seeding sample tenants…');
   execSync('npm run db:seed', { cwd: join(root, 'backend'), stdio: 'inherit' });
+  execSync('node scripts/grant-branding-permission.js --apply', { cwd: join(root, 'backend'), stdio: 'inherit' });
 } else {
   warn('MongoDB is not reachable at 127.0.0.1:27017. Start MongoDB (or configure MONGO_URI in backend/.env), then run: npm --prefix backend run db:seed');
 }
