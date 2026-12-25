@@ -3,9 +3,26 @@ import DashboardLayout from "../components/DashboardLayout";
 import { useTenantAuth } from "../context/TenantAuthContext";
 import { api } from "../services/api";
 
+const EMPTY_NEW_USER = { name: "", email: "", password: "", status: "active" };
+
+// Mirrors the backend rule (backend/src/utils/validators.js passwordProblem) so the
+// user sees the problem before submitting. The backend still validates every request.
+function initialPasswordProblem(pw) {
+  if (!pw) return "Initial password is required.";
+  if (pw.length < 12) return "Initial password must be at least 12 characters.";
+  if (pw.length > 128) return "Initial password must be at most 128 characters.";
+  const classes = [/[a-z]/, /[A-Z]/, /[0-9]/, /[^A-Za-z0-9]/].filter((re) => re.test(pw)).length;
+  if (classes < 3) {
+    return "Initial password must contain at least 3 of: lowercase, uppercase, digit, symbol.";
+  }
+  return "";
+}
+
 function Users() {
-  const { hostInfo, tenant, token, hasPermission } = useTenantAuth();
+  const { hostInfo, tenant, token, user: currentUser, hasPermission } = useTenantAuth();
   const canCreate = hasPermission("users.create");
+  const canUpdate = hasPermission("users.update");
+  const canDelete = hasPermission("users.delete");
 
   const [users, setUsers] = useState([]);
   const [totalUsers, setTotalUsers] = useState(0);
@@ -21,11 +38,7 @@ function Users() {
   const [createError, setCreateError] = useState("");
   const [createSubmitting, setCreateSubmitting] = useState(false);
 
-  const [newUser, setNewUser] = useState({
-    name: "",
-    email: "",
-    status: "active",
-  });
+  const [newUser, setNewUser] = useState(EMPTY_NEW_USER);
 
   const loadUsers = useCallback(async () => {
     setLoading(true);
@@ -69,21 +82,31 @@ function Users() {
   async function handleAddUser(e) {
     e.preventDefault();
     setCreateError("");
+    const pwProblem = initialPasswordProblem(newUser.password);
+    if (pwProblem) {
+      setCreateError(pwProblem);
+      return;
+    }
     setCreateSubmitting(true);
     try {
       await api.createUser(hostInfo, token, {
         name: newUser.name.trim(),
         email: newUser.email.trim(),
+        password: newUser.password,
         status: newUser.status,
       });
-      setNewUser({ name: "", email: "", status: "active" });
+      setNewUser(EMPTY_NEW_USER);
       setShowAddForm(false);
       await loadUsers();
     } catch (err) {
       const detail = Array.isArray(err.details) && err.details.length
         ? err.details.map((d) => `${d.field}: ${d.message}`).join(" | ")
         : "";
-      setCreateError(detail || err.message || "Could not create user");
+      // The only unique field on a tenant user is email (backend returns 409 DUPLICATE).
+      const message = err.code === "DUPLICATE"
+        ? "A user with this email already exists in this workspace."
+        : err.message;
+      setCreateError(detail || message || "Could not create user");
     } finally {
       setCreateSubmitting(false);
     }
@@ -98,6 +121,30 @@ function Users() {
       setError(err.message || "Failed to fetch user details");
     } finally {
       setDetailLoading(false);
+    }
+  }
+
+  async function handleToggleStatus(targetUser) {
+    setError("");
+    const nextStatus = targetUser.status === "active" ? "inactive" : "active";
+    try {
+      const res = await api.updateUser(hostInfo, token, targetUser.id, { status: nextStatus });
+      setUsers((prev) => prev.map((u) => (u.id === targetUser.id ? res.data : u)));
+      if (selectedUser?.id === targetUser.id) setSelectedUser(res.data);
+    } catch (err) {
+      setError(err.message || "Failed to update user status");
+    }
+  }
+
+  async function handleDeleteUser(targetUser) {
+    setError("");
+    try {
+      await api.deleteUser(hostInfo, token, targetUser.id);
+      setUsers((prev) => prev.filter((u) => u.id !== targetUser.id));
+      setTotalUsers((c) => Math.max(0, c - 1));
+      if (selectedUser?.id === targetUser.id) setSelectedUser(null);
+    } catch (err) {
+      setError(err.message || "Failed to delete user");
     }
   }
 
@@ -254,6 +301,19 @@ function Users() {
                   style={{ padding: "12px", border: "1px solid #e4dcf8", borderRadius: "8px" }}
                 />
 
+                <input
+                  type="password"
+                  placeholder="Initial Password"
+                  aria-label="Initial Password"
+                  autoComplete="new-password"
+                  value={newUser.password}
+                  onChange={(e) => setNewUser({ ...newUser, password: e.target.value })}
+                  required
+                  maxLength={128}
+                  aria-describedby="new-user-password-hint"
+                  style={{ padding: "12px", border: "1px solid #e4dcf8", borderRadius: "8px" }}
+                />
+
                 <select
                   value={newUser.status}
                   onChange={(e) => setNewUser({ ...newUser, status: e.target.value })}
@@ -264,12 +324,17 @@ function Users() {
                 </select>
               </div>
 
+              <p id="new-user-password-hint" style={{ color: "#827b91", fontSize: "12px", margin: "10px 0 0" }}>
+                Initial password: 12–128 characters with at least 3 of lowercase, uppercase, digit and
+                symbol. Share it with the user securely; it is stored only as a hash.
+              </p>
+
               <div style={{ display: "flex", gap: "12px", marginTop: "20px" }}>
                 <button
                   type="submit"
                   disabled={createSubmitting}
                   style={{
-                    background: "#6338d6",
+                    background: "var(--tenant-primary)",
                     color: "white",
                     border: "none",
                     padding: "11px 20px",
@@ -282,10 +347,14 @@ function Users() {
 
                 <button
                   type="button"
-                  onClick={() => setShowAddForm(false)}
+                  onClick={() => {
+                    setShowAddForm(false);
+                    setNewUser(EMPTY_NEW_USER);
+                    setCreateError("");
+                  }}
                   style={{
                     background: "#f1ebff",
-                    color: "#6338d6",
+                    color: "var(--tenant-primary)",
                     border: "none",
                     padding: "11px 20px",
                     borderRadius: "8px",
@@ -329,7 +398,7 @@ function Users() {
             <span
               style={{
                 background: "#f1ebff",
-                color: "#6338d6",
+                color: "var(--tenant-primary)",
                 padding: "8px 13px",
                 borderRadius: "8px",
                 fontSize: "13px",
@@ -439,20 +508,54 @@ function Users() {
                   </td>
 
                   <td style={{ padding: "16px 12px" }}>
-                    <button
-                      onClick={() => handleViewUser(user.id)}
-                      disabled={detailLoading}
-                      style={{
-                        border: "1px solid #e4dcf8",
-                        background: "white",
-                        color: "#6338d6",
-                        padding: "7px 12px",
-                        borderRadius: "7px",
-                        cursor: "pointer",
-                      }}
-                    >
-                      View
-                    </button>
+                    <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                      <button
+                        onClick={() => handleViewUser(user.id)}
+                        disabled={detailLoading}
+                        style={{
+                          border: "1px solid #e4dcf8",
+                          background: "white",
+                          color: "var(--tenant-primary)",
+                          padding: "7px 12px",
+                          borderRadius: "7px",
+                          cursor: "pointer",
+                        }}
+                      >
+                        View
+                      </button>
+                      {canUpdate && user.id !== currentUser?.id && (
+                        <button
+                          onClick={() => handleToggleStatus(user)}
+                          style={{
+                            border: "1px solid #e4dcf8",
+                            background: "#faf9fd",
+                            color: "#51466f",
+                            padding: "7px 10px",
+                            borderRadius: "7px",
+                            cursor: "pointer",
+                            fontSize: "12px",
+                          }}
+                        >
+                          {user.status === "active" ? "Deactivate" : "Activate"}
+                        </button>
+                      )}
+                      {canDelete && user.id !== currentUser?.id && (
+                        <button
+                          onClick={() => handleDeleteUser(user)}
+                          style={{
+                            border: "1px solid #fecaca",
+                            background: "#fef2f2",
+                            color: "#b91c1c",
+                            padding: "7px 10px",
+                            borderRadius: "7px",
+                            cursor: "pointer",
+                            fontSize: "12px",
+                          }}
+                        >
+                          Delete
+                        </button>
+                      )}
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -500,7 +603,7 @@ function Users() {
                   style={{
                     border: "none",
                     background: "#f1ebff",
-                    color: "#6338d6",
+                    color: "var(--tenant-primary)",
                     padding: "8px 12px",
                     borderRadius: "8px",
                     cursor: "pointer",
@@ -543,7 +646,7 @@ function Users() {
                   padding: "12px",
                   border: "none",
                   borderRadius: "10px",
-                  background: "#6338d6",
+                  background: "var(--tenant-primary)",
                   color: "white",
                   fontWeight: "bold",
                   cursor: "pointer",

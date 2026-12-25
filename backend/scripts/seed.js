@@ -24,6 +24,7 @@ const SEED_TENANTS = [
     status: 'active',
     branding: {
       logo: 'ACME',
+      logoUrl: '/logos/acme.svg',
       primaryColor: '#2563eb',
       welcomeMessage: 'Welcome to ACME Technologies',
       description: 'Sign in to access your workspace',
@@ -46,6 +47,7 @@ const SEED_TENANTS = [
     status: 'active',
     branding: {
       logo: 'GLOBEX',
+      logoUrl: '/logos/globex.svg',
       primaryColor: '#7c3aed',
       welcomeMessage: 'Welcome to Globex Solutions',
       description: 'Access your company workspace',
@@ -67,6 +69,7 @@ const SEED_TENANTS = [
     status: 'active',
     branding: {
       logo: 'COMPANY A',
+      logoUrl: '/logos/company-a.svg',
       primaryColor: '#2563eb',
       welcomeMessage: 'Welcome to Company A',
       description: 'Sign in to Company A workspace',
@@ -86,6 +89,7 @@ const SEED_TENANTS = [
     status: 'active',
     branding: {
       logo: 'COMPANY B',
+      logoUrl: '/logos/company-b.svg',
       primaryColor: '#dc2626',
       welcomeMessage: 'Welcome to Company B',
       description: 'Sign in to Company B workspace',
@@ -125,6 +129,15 @@ async function seedTenant(tenantsCol, spec, passwordHash) {
     { upsert: true }
   );
 
+  await tenantsCol.updateOne(
+    { slug: spec.slug },
+    {
+      $set: {
+        "branding.logoUrl": spec.branding.logoUrl,
+        updatedAt: now,
+      },
+    }
+  );
   const conn = getTenantConnection({ slug: spec.slug, dbName });
   const Role = getRoleModel(conn);
   const User = getUserModel(conn);

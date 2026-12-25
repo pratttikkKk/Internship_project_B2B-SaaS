@@ -18,6 +18,14 @@ const { isValidTenantDbName, isValidSlug } = require('../utils/tenantNaming');
 const cache = new Map(); // dbName -> { slug, conn, lastUsed }
 const stats = { created: 0, reused: 0 };
 
+/**
+ * Returns the cached database handle for a tenant, creating it on first use.
+ * Synchronous: the real connection is opened once at startup by connectMaster();
+ * useDb() only derives a handle that shares the master's socket pool.
+ * Throws when slug/dbName break the naming rules, when dbName is the master
+ * database, or when a cached dbName belongs to a different slug.
+ */
+
 function getTenantConnection(tenant) {
   if (!tenant || !isValidSlug(tenant.slug) || !isValidTenantDbName(tenant.dbName)) {
     throw new Error('Refusing to open tenant connection: invalid tenant slug or dbName');
@@ -44,6 +52,8 @@ function getTenantConnection(tenant) {
   return conn;
 }
 
+/** Drops the least recently used handle. Nothing to close: all handles share one pool. */
+
 function evictLeastRecentlyUsed() {
   let oldestKey = null;
   let oldest = Infinity;
@@ -51,16 +61,19 @@ function evictLeastRecentlyUsed() {
   if (oldestKey) cache.delete(oldestKey); // useDb handles share the base pool; nothing to close
 }
 
+/** Cache statistics: cached handles, handles created, and handles reused. */
 function getStats() {
   return { cachedConnections: cache.size, ...stats };
 }
 
+/** Empties the cache and resets the statistics (used by tests). */
 function clearTenantConnections() {
   cache.clear();
   stats.created = 0;
   stats.reused = 0;
 }
 
+/** Removes one tenant from the cache. Returns true if it was cached. */
 function removeTenantConnection(dbName) {
   return cache.delete(dbName);
 }

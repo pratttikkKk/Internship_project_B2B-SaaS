@@ -115,6 +115,9 @@ code {
   --card-bg: #ffffff;
   --text-color: #21194b;
   --border-color: #eeeaf8;
+  --tenant-primary: #6338d6;
+  --tenant-logo: "TenantOS";
+  --tenant-logo-url: none;
 }
 
 [data-theme="dark"] {
@@ -123,6 +126,9 @@ code {
   --card-bg: #242136;
   --text-color: #ffffff;
   --border-color: #39344d;
+  --tenant-primary: #6338d6;
+  --tenant-logo: "TenantOS";
+  --tenant-logo-url: none;
 }
 
 body,

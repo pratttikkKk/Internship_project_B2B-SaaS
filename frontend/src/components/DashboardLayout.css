@@ -40,7 +40,7 @@ body {
   display: none;
   padding: 9px 14px;
   margin: 10px;
-  background: #6338d6;
+  background: var(--tenant-primary);
   color: white;
   border: none;
   border-radius: 8px;

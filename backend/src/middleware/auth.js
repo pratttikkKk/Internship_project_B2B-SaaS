@@ -25,9 +25,13 @@ async function authenticate(req, res, next) {
     }
 
     const User = getUserModel(req.db);
-    const user = await User.findById(payload.sub);
+    const user = await User.findById(payload.sub).select('+tokenVersion');
     if (!user || user.status !== 'active') {
       return next(new AppError(401, 'AUTH_INVALID_USER', 'User account is not active'));
+    }
+    // A password change raises tokenVersion, which ends every session issued before it.
+    if ((payload.tokenVersion || 0) !== (user.tokenVersion || 0)) {
+      return next(new AppError(401, 'TOKEN_REVOKED', 'Your session has ended. Please sign in again.'));
     }
 
     const Role = getRoleModel(req.db);
