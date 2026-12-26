@@ -1,8 +1,8 @@
 'use strict';
 const AppError = require('../utils/AppError');
 const { getUserModel } = require('../models/user.model');
-const { getRoleModel, getRolePermissions } = require('../models/role.model');
-const { withOwnerLock } = require('../services/ownerLock');
+const { getRoleModel, getRolePermissions, BUILT_IN_ROLES } = require('../models/role.model');
+const { withOwnerLock, withUserLimitLock, withRoleLock } = require('../services/ownerLock');
 const { hashPassword } = require('../utils/password');
 const { validateCreateUser, validateUpdateUser, validateObjectId, validatePagination } = require('../utils/validators');
 
@@ -10,12 +10,41 @@ const { validateCreateUser, validateUpdateUser, validateObjectId, validatePagina
  * Anti-escalation rule: an actor may create, assign, modify or delete a user holding
  * `roleName` only if the actor already has every permission that role grants.
  * With the default roles: owners manage everyone, admins manage admins and members.
+ * A custom role never reaches owners, even in a tenant whose stored owner role is not stronger.
  */
 async function assertCanActOnRole(req, roleName, action) {
   const rolePermissions = await getRolePermissions(getRoleModel(req.db), roleName);
-  if (!rolePermissions.every((p) => req.user.permissions.includes(p))) {
+  const customRoleOnOwner = roleName === 'owner' && !BUILT_IN_ROLES.includes(req.user.role);
+  if (customRoleOnOwner || !rolePermissions.every((p) => req.user.permissions.includes(p))) {
     throw new AppError(403, 'FORBIDDEN', `You cannot ${action} a user with the ${roleName} role`);
   }
+}
+
+/** Refuses role names that are neither built in nor stored in this tenant. */
+async function assertRoleExists(req, roleName) {
+  if (BUILT_IN_ROLES.includes(roleName) || (await getRoleModel(req.db).exists({ name: roleName }))) return;
+  throw new AppError(400, 'VALIDATION_ERROR', 'Validation failed', [
+    { field: 'role', message: `role must be ${BUILT_IN_ROLES.join(', ')} or a custom role of this workspace` },
+  ]);
+}
+
+/**
+ * Runs `save` once the actor may give `roleName` to a user. A custom role can be changed or
+ * deleted meanwhile, so for those the check and the save happen under the role lock.
+ */
+async function givingRole(req, roleName, action, save) {
+  const check = async () => {
+    await assertRoleExists(req, roleName);
+    await assertCanActOnRole(req, roleName, action);
+  };
+  if (BUILT_IN_ROLES.includes(roleName)) {
+    await check();
+    return save();
+  }
+  return withRoleLock(req.db, async () => {
+    await check();
+    return save();
+  });
 }
 
 /** Refuses to remove the last active owner. Only reliable inside withOwnerLock. */
@@ -61,16 +90,29 @@ async function listUsers(req, res) {
 async function createUser(req, res) {
   const { password, ...data } = validateCreateUser(req.body);
   const role = data.role || 'member';
-  await assertCanActOnRole(req, role, 'create');
-
   const User = getUserModel(req.db);
-  if (req.tenant.subscription && Number.isInteger(req.tenant.subscription.maxUsers)) {
-    const count = await User.countDocuments();
-    if (count >= req.tenant.subscription.maxUsers) {
+  const maxUsers = req.tenant.subscription?.maxUsers;
+  const hasLimit = Number.isInteger(maxUsers);
+  const assertBelowLimit = async () => {
+    if ((await User.countDocuments()) >= maxUsers) {
       throw new AppError(403, 'USER_LIMIT_REACHED', 'Subscription user limit reached');
     }
-  }
-  const user = await User.create({ ...data, role, passwordHash: await hashPassword(password) });
+  };
+
+  // Refuse early, before the expensive hash. Both checks are repeated when saving.
+  await assertRoleExists(req, role);
+  await assertCanActOnRole(req, role, 'create');
+  if (hasLimit) await assertBelowLimit();
+
+  const passwordHash = await hashPassword(password);
+  const create = () => User.create({ ...data, role, passwordHash });
+  const createWithinLimit = () => (hasLimit
+    ? withUserLimitLock(req.db, async () => {
+      await assertBelowLimit();
+      return create();
+    })
+    : create());
+  const user = await givingRole(req, role, 'create', createWithinLimit);
   res.status(201).json({ success: true, data: user }); // toJSON strips passwordHash
 }
 
@@ -87,29 +129,38 @@ async function updateUser(req, res) {
 
   const roleChanges = changes.role !== undefined && changes.role !== target.role;
   const statusChanges = changes.status !== undefined && changes.status !== target.status;
-  if (String(target._id) === req.user.id && (roleChanges || statusChanges)) {
+  const isSelf = String(target._id) === req.user.id;
+  if (isSelf && (roleChanges || statusChanges)) {
     throw new AppError(403, 'FORBIDDEN', 'You cannot change your own role or status');
+  }
+  // That endpoint asks for the current password; allowing it here would let a stolen session skip that.
+  if (isSelf && password !== undefined) {
+    throw new AppError(403, 'FORBIDDEN', 'Use POST /api/auth/password to change your own password');
   }
 
   await assertCanActOnRole(req, target.role, 'modify');
-  if (roleChanges) await assertCanActOnRole(req, changes.role, 'assign');
+  if (roleChanges) {
+    await assertRoleExists(req, changes.role);
+    await assertCanActOnRole(req, changes.role, 'assign');
+  }
 
   const losesActiveOwner = target.role === 'owner' && target.status === 'active'
     && ((roleChanges && changes.role !== 'owner') || (statusChanges && changes.status !== 'active'));
 
   const update = { $set: { ...changes } };
-  if (password !== undefined) {
-    update.$set.passwordHash = await hashPassword(password);
-    update.$inc = { tokenVersion: 1 }; // same write as the hash: ends all existing sessions
-  }
+  if (password !== undefined) update.$set.passwordHash = await hashPassword(password);
+  // Ends all existing sessions, in the same write. For a deactivation this also keeps old
+  // tokens dead if the user is activated again later.
+  if (password !== undefined || (statusChanges && changes.status === 'inactive')) update.$inc = { tokenVersion: 1 };
 
-  const save = () => User.findOneAndUpdate(unchanged(target), update, { returnDocument: 'after', runValidators: true });
-  const updated = losesActiveOwner
-    ? await withOwnerLock(req.db, async () => {
+  const write = () => User.findOneAndUpdate(unchanged(target), update, { returnDocument: 'after', runValidators: true });
+  const save = () => (losesActiveOwner
+    ? withOwnerLock(req.db, async () => {
       await assertAnotherActiveOwner(User, target._id);
-      return save();
+      return write();
     })
-    : await save();
+    : write());
+  const updated = roleChanges ? await givingRole(req, changes.role, 'assign', save) : await save();
   if (!updated) await throwTargetChanged(User, target);
   res.json({ success: true, data: updated });
 }

@@ -6,9 +6,10 @@
  *     A NEW backend/.env points at local MongoDB with company registration enabled.
  *  3. Installs backend and frontend dependencies from their lockfiles (npm ci).
  *  4. Checks whether MongoDB is reachable and seeds demo tenants idempotently.
+ *     Only a local MongoDB is ever seeded: with any other MONGO_URI this step is skipped.
  */
 import { copyFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { execSync } from 'node:child_process';
+import { execSync, spawnSync } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import net from 'node:net';
@@ -52,8 +53,18 @@ const mongoUp = await new Promise((resolve) => {
 
 if (mongoUp) {
   log('MongoDB is reachable at 127.0.0.1:27017 — seeding sample tenants…');
-  execSync('npm run db:seed', { cwd: join(root, 'backend'), stdio: 'inherit' });
-  execSync('node scripts/grant-branding-permission.js --apply', { cwd: join(root, 'backend'), stdio: 'inherit' });
+  // The seed script itself refuses a MONGO_URI that is not local. That is not a failed setup.
+  const REFUSED = 3;
+  const inBackend = { cwd: join(root, 'backend'), stdio: 'inherit' };
+  const seed = spawnSync(process.execPath, ['scripts/seed.js'], inBackend);
+  if (seed.status === REFUSED) {
+    warn('Sample data was NOT written, because backend/.env points at a database that is not local.');
+  } else if (seed.status !== 0) {
+    warn('Seeding failed; see the error above.');
+    process.exit(seed.status ?? 1);
+  } else {
+    execSync('node scripts/grant-branding-permission.js --apply', inBackend);
+  }
 } else {
   warn('MongoDB is not reachable at 127.0.0.1:27017. Start MongoDB (or configure MONGO_URI in backend/.env), then run: npm --prefix backend run db:seed');
 }

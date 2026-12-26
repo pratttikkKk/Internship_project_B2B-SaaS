@@ -41,7 +41,7 @@ sequenceDiagram
 1. **One socket pool.** `masterConnection.js` creates a single `mongoose.createConnection(...)` pointed at the master database. Its pool size is `MONGO_MAX_POOL_SIZE`.
 2. **Tenant databases are derived, not opened separately.** For each tenant the manager calls `useDb(dbName, { useCache: true })` on that master connection. All tenant handles therefore **share the same underlying pool**; 100 tenants do not open 100 pools.
 3. **Handles are cached.** The manager keeps `Map<dbName, { slug, conn, lastUsed }>`. A repeated request for the same tenant returns the cached handle and increases `stats.reused`.
-4. **Bounded cache (LRU).** When the cache reaches `MAX_TENANT_CONNECTIONS`, the least recently used entry is dropped before a new one is added. Dropping an entry only removes it from the `Map`; nothing needs to be closed because the pool is shared.
+4. **Bounded cache (LRU).** When the cache reaches `MAX_TENANT_CONNECTIONS`, the least recently used entry is dropped before a new one is added. Dropping an entry also makes Mongoose forget the handle and its models, so memory stays bounded. Nothing is closed because the pool is shared, and requests already using the handle finish normally.
 5. **Clean shutdown.** `server.js` calls `disconnectMaster()` on `SIGINT` / `SIGTERM`, which closes the shared pool.
 
 ## Public API
@@ -52,7 +52,7 @@ sequenceDiagram
 |---|---|
 | `connectMaster(opts?)` | Opens the shared connection. Safe to call many times: returns the existing connection if ready and shares an in-flight attempt instead of opening a second one. On failure it closes the half-open connection and throws `Unable to connect to MongoDB: ...` (original error in `error.cause`). |
 | `getMasterConnection()` | Returns the connection or throws `Master database is not connected. Call connectMaster() first.` |
-| `getTenantsCollection(name?)` | Raw driver collection for the tenant registry (read-only use). |
+| `getTenantsCollection(name?)` | Raw driver collection for the tenant registry. |
 | `disconnectMaster()` | Closes the shared connection. |
 
 ### `tenantConnectionManager.js`
@@ -78,7 +78,7 @@ const Users = conn.collection('users');
 `getTenantConnection` refuses to open a connection when:
 
 - the tenant object is missing, or the **slug** is invalid (lowercase letters, digits and single hyphens, 2 to 63 characters);
-- the **dbName** does not match `tenant_<slug>` (so `admin`, `local`, `config` and the master DB can never be selected);
+- the **dbName** is not exactly `tenant_<slug>` of the same tenant (so `admin`, `local`, `config`, the master DB and other tenants' DBs can never be selected);
 - the dbName equals the master database name;
 - a cached dbName is requested by a **different slug** than the one that owns it (`ownership mismatch`).
 
@@ -95,6 +95,7 @@ Set in `backend/.env` (template in `backend/.env.example`):
 | `TENANTS_COLLECTION` | `tenants` | Registry collection name. |
 | `MONGO_MAX_POOL_SIZE` | `20` | Socket pool size of the shared connection (valid range 1 to 500). All tenants share it. |
 | `MAX_TENANT_CONNECTIONS` | `100` | Maximum cached tenant handles before LRU eviction starts. |
+| `MONGO_OPERATION_TIMEOUT_MS` | `10000` | Longest wait for one reply, a new socket or a free pool slot (minimum 100). The API then answers `503`. With a frozen server a request can take this plus the server selection timeout, because the driver retries once. |
 | `MONGO_SERVER_SELECTION_TIMEOUT_MS` | `10000` | How long to wait for a server before failing. Atlas needs a little longer than local. |
 
 An invalid `MONGO_MAX_POOL_SIZE` stops the app at startup with a clear error.
@@ -133,7 +134,7 @@ Covered by `tenantConnectionManager.test.js`:
 
 1. Copy `backend/.env.example` to `backend/.env` and set `MONGO_URI` (local MongoDB, Docker or your own Atlas cluster).
 2. `cd backend && npm install && npm run dev`
-3. Seed demo tenants once: `npm run db:seed`, then `npm run db:check`.
+3. Seed demo tenants once: `npm run db:seed`, then `npm run db:check`. Seeding refuses a MongoDB that is not local unless you add `-- --allow-remote`.
 4. `npm run db:check` lists the tenants, opens a cached handle for each active one, and prints the connection cache stats (cached, created, reused, pool size, cache limit).
 
 Look for `[mongo] connected to ... master database "tenantos_master"` in the log.

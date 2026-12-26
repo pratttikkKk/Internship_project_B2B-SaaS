@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Navigate } from "react-router-dom";
 import { useTenantAuth } from "../context/TenantAuthContext";
-import { api } from "../services/api";
+import { api, errorText } from "../services/api";
 import { buildTenantUrl, DEMO_WORKSPACES } from "../services/tenantservice";
 
 function Login() {
@@ -12,6 +12,7 @@ function Login() {
     tenantError,
     authLoading,
     isAuthenticated,
+    sessionNotice,
     login,
   } = useTenantAuth();
 
@@ -103,10 +104,7 @@ function Login() {
         password: "",
       });
     } catch (err) {
-      const detailMsg = Array.isArray(err.details) && err.details.length
-        ? err.details.map((d) => `${d.field}: ${d.message}`).join(" | ")
-        : "";
-      setRegError(detailMsg || err.message || "Registration failed");
+      setRegError(errorText(err, "Registration failed"));
     } finally {
       setRegSubmitting(false);
     }
@@ -733,6 +731,23 @@ function Login() {
               <h2>{tenant.welcomeMessage}</h2>
               <p className="login-subtitle">{tenant.description}</p>
 
+              {sessionNotice && !loginError && (
+                <div
+                  role="status"
+                  style={{
+                    background: "#fffbeb",
+                    border: "1px solid #fcd34d",
+                    color: "#92400e",
+                    padding: "12px 14px",
+                    borderRadius: "10px",
+                    marginBottom: "16px",
+                    fontSize: "13px",
+                  }}
+                >
+                  {sessionNotice}
+                </div>
+              )}
+
               {loginError && (
                 <div className="error-banner" role="alert">
                   {loginError}
@@ -801,7 +816,7 @@ function Login() {
                     Remember me
                   </label>
                   <span style={{ color: "#6b6682" }}>
-                    Plan: <strong style={{ textTransform: "capitalize" }}>{tenant.subscription?.plan || "standard"}</strong>
+                    Plan: <strong style={{ textTransform: "capitalize" }}>{tenant.subscription?.plan || "Not specified"}</strong>
                   </span>
                 </div>
 

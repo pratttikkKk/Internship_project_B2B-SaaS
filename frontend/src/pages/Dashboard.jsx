@@ -3,6 +3,8 @@ import { useNavigate } from "react-router-dom";
 import DashboardLayout from "../components/DashboardLayout";
 import { useTenantAuth } from "../context/TenantAuthContext";
 import { api } from "../services/api";
+import { DemoBadge } from "../components/DemoData";
+import { SHOW_SAMPLE_PAGES } from "../config/upcoming";
 
 function Dashboard() {
   const navigate = useNavigate();
@@ -21,7 +23,10 @@ function Dashboard() {
           if (!active) return;
           const items = res.data || [];
           setUserCount(res.meta?.total ?? items.length);
-          setActiveUserCount(items.filter((u) => u.status === "active").length);
+          // Only the first 100 users are loaded, so with more than that the count is unknown.
+          if (items.length === (res.meta?.total ?? items.length)) {
+            setActiveUserCount(items.filter((u) => u.status === "active").length);
+          }
         })
         .catch(() => {});
     }
@@ -95,8 +100,8 @@ const formatRevenue = (amount) =>
     maximumFractionDigits: 0
   });
 
-  const maxUsers = tenant?.subscription?.maxUsers || 100;
-  const capacityRatio = userCount !== null ? Math.min(100, Math.round((userCount / maxUsers) * 100)) : 0;
+  const maxUsers = tenant?.subscription?.maxUsers || null; // no value means no limit
+  const capacityRatio = userCount !== null && maxUsers ? Math.min(100, Math.round((userCount / maxUsers) * 100)) : 0;
 
   return (
     <DashboardLayout>
@@ -142,6 +147,7 @@ const formatRevenue = (amount) =>
     </span>
 
     <h1 style={{
+      color: "#ffffff",
       fontSize: "27px",
       margin: "18px 0 8px",
       fontWeight: "700"
@@ -227,10 +233,10 @@ const formatRevenue = (amount) =>
   marginBottom: "24px"
 }}>
   {[
-    { title: "Tenant Users", value: userCount !== null ? String(userCount) : "—", change: activeUserCount !== null ? `${activeUserCount} active` : "Live DB", icon: "👥", note: "In isolated tenant DB", color: "color-mix(in srgb, var(--tenant-primary) 14%, white)", trend: "●", chart: [25, 40, 32, 55, 45, 70, 85] },
-    { title: "Workspace Status", value: tenant?.status ? tenant.status.toUpperCase() : "ACTIVE", change: tenant?.slug || "", icon: "🏢", note: "Master DB resolved", color: "color-mix(in srgb, var(--tenant-primary) 14%, white)", trend: "✓", chart: [30, 45, 40, 65, 55, 75, 90] },
-    { title: "Tenant Roles", value: roleCount !== null ? String(roleCount) : "—", change: user?.role || "member", icon: "🛡️", note: "RBAC roles configured", color: "color-mix(in srgb, var(--tenant-primary) 14%, white)", trend: "●", chart: [20, 35, 30, 60, 50, 75, 95] },
-    { title: "Monthly Revenue", value: "$24.8K", change: "+10.5%", icon: "💰", note: "Sample chart metric", color: "color-mix(in srgb, var(--tenant-primary) 14%, white)", trend: "↗", chart: [25, 35, 45, 40, 65, 75, 90] }
+    { title: "Tenant Users", value: userCount !== null ? String(userCount) : "—", change: activeUserCount !== null ? `${activeUserCount} active` : "Live DB", icon: "👥", note: "In isolated tenant DB", color: "color-mix(in srgb, var(--tenant-primary) 14%, white)", trend: "●" },
+    { title: "Workspace Status", value: tenant?.status ? tenant.status.toUpperCase() : "ACTIVE", change: tenant?.slug || "", icon: "🏢", note: "Master DB resolved", color: "color-mix(in srgb, var(--tenant-primary) 14%, white)", trend: "✓" },
+    { title: "Tenant Roles", value: roleCount !== null ? String(roleCount) : "—", change: user?.role || "member", icon: "🛡️", note: "RBAC roles configured", color: "color-mix(in srgb, var(--tenant-primary) 14%, white)", trend: "●" },
+    { title: "Monthly Revenue", value: "$24.8K", demo: true, icon: "💰", note: "Not your revenue", color: "color-mix(in srgb, var(--tenant-primary) 14%, white)", chart: [25, 35, 45, 40, 65, 75, 90] }
   ].map((item) => (
     <div key={item.title} style={{
       background: "#ffffff",
@@ -282,7 +288,7 @@ const formatRevenue = (amount) =>
         flexWrap: "wrap",
         gap: "7px"
       }}>
-        <span style={{
+        {item.demo ? <DemoBadge /> : <span style={{
           color: "#159b72",
           background: "#e7f8f1",
           padding: "5px 8px",
@@ -291,7 +297,7 @@ const formatRevenue = (amount) =>
           fontWeight: "bold"
         }}>
           {item.trend} {item.change}
-        </span>
+        </span>}
 
         <span style={{
           color: "#9691a5",
@@ -300,7 +306,7 @@ const formatRevenue = (amount) =>
           {item.note}
         </span>
       </div>
-      <div style={{
+      {item.chart && <div style={{
   display: "flex",
   alignItems: "end",
   gap: "5px",
@@ -320,7 +326,7 @@ const formatRevenue = (amount) =>
       }}
     />
   ))}
-</div>
+</div>}
     </div>
   ))}
 </div>
@@ -354,10 +360,10 @@ const formatRevenue = (amount) =>
   }}>
     <div>
       <h3 style={{ margin: 0, color: "#21194b", fontSize: "18px" }}>
-        Revenue Analytics
+        Revenue Analytics <DemoBadge />
       </h3>
       <p style={{ color: "#89839e", fontSize: "12px", marginTop: "6px" }}>
-        Track your platform's financial performance
+        Sample figures. TenantOS does not record revenue yet.
       </p>
     </div>
 
@@ -394,13 +400,6 @@ const formatRevenue = (amount) =>
       }}>
         {formatRevenue(totalRevenue)}
       </h2>
-      <span style={{ color: "#159b72", fontSize: "12px", fontWeight: "bold" }}>
-        ↗ 12.8% {revenuePeriod === "Last 30 days"
-  ? "monthly growth"
-  : revenuePeriod === "Last 8 months"
-    ? "8-month growth"
-    : "12-month growth"}
-      </span>
     </div>
 
     <div>
@@ -434,7 +433,7 @@ const formatRevenue = (amount) =>
       borderRadius: "50%",
       background: "var(--tenant-primary)"
     }} />
-    <small style={{ color: "#77748c" }}>Monthly revenue · Demo data</small>
+    <small style={{ color: "#77748c" }}>Sample monthly revenue</small>
   </div>
 
   <div style={{
@@ -508,7 +507,7 @@ const formatRevenue = (amount) =>
     fontSize: "12px",
     lineHeight: 1.6
   }}>
-    ✨ Revenue performance is trending upward in this sample dashboard.
+    This chart only shows how revenue will look once it is connected to real data.
   </div>
 </div>
 
@@ -609,7 +608,7 @@ const formatRevenue = (amount) =>
       fontSize: "11px",
       textTransform: "capitalize"
     }}>
-      {tenant?.subscription?.plan || "Standard"}
+      {tenant?.subscription?.plan || "Not specified"}
     </strong>
   </div>
 
@@ -670,7 +669,7 @@ const formatRevenue = (amount) =>
         User Capacity
       </strong>
       <span style={{   color: "var(--tenant-primary)", fontSize: "12px", fontWeight: "bold" }}>
-        {userCount !== null ? userCount : "—"} / {maxUsers}
+        {userCount !== null ? userCount : "—"} / {maxUsers || "Unlimited"}
       </span>
     </div>
 
@@ -778,9 +777,11 @@ const formatRevenue = (amount) =>
     gap: "13px"
   }}>
     {[
-      ["👤", "Add New User", "Invite team members", "/users", "color-mix(in srgb, var(--tenant-primary) 12%, white)", "var(--tenant-primary)"],
-      ["📁", "Create Project", "Start a new project", "/projects", "#e8f7ef", "#159b72"],
-      ["📊", "View Analytics", "Explore performance", "/analytics", "#e9f1ff", "#3478d4"],
+      ["👤", "Add New User", "Create a user account", "/users", "color-mix(in srgb, var(--tenant-primary) 12%, white)", "var(--tenant-primary)"],
+      ...(SHOW_SAMPLE_PAGES ? [
+        ["📁", "Projects", "Demo page, not saved", "/projects", "#e8f7ef", "#159b72"],
+        ["📊", "View Analytics", "Demo page, sample data", "/analytics", "#e9f1ff", "#3478d4"],
+      ] : []),
       ["⚙️", "Platform Settings", "Manage preferences", "/settings", "#fff2df", "#d58a27"]
     ].map(([icon, label, description, path, color, accent]) => (
       <div
@@ -865,7 +866,7 @@ const formatRevenue = (amount) =>
   </div>
 </div>
 {/* Top Projects */}
-<div style={{
+{SHOW_SAMPLE_PAGES && <div style={{
   gridColumn: "1 / -1",
   background: "#ffffff",
   padding: "24px",
@@ -887,19 +888,10 @@ const formatRevenue = (amount) =>
         Top Projects
       </h3>
       <p style={{ margin: "6px 0 0", color: "#89839e", fontSize: "12px" }}>
-        Track progress across your workspace
+        Sample projects, not records from this workspace
       </p>
     </div>
-    <span style={{
-      color: "var(--tenant-primary)",
-      background: "color-mix(in srgb, var(--tenant-primary) 12%, white)",
-      padding: "8px 13px",
-      borderRadius: "9px",
-      fontSize: "11px",
-      fontWeight: "600"
-    }}>
-      3 Active Projects
-    </span>
+    <DemoBadge />
   </div>
 
   {[
@@ -1006,7 +998,7 @@ const formatRevenue = (amount) =>
   <p style={{ color: "#a19bad", fontSize: "10px", margin: "14px 0 0" }}>
     * Illustrative project data.
   </p>
-</div>
+</div>}
 </div>
        {/* Recent Activity */}
 <div style={{
@@ -1040,20 +1032,11 @@ const formatRevenue = (amount) =>
         fontSize: "12px",
         margin: "6px 0 0"
       }}>
-        Monitor the latest workspace activities
+        Sample activity, not events from this workspace
       </p>
     </div>
 
-    <span style={{
-      background: "color-mix(in srgb, var(--tenant-primary) 12%, white)",
-      color: "var(--tenant-primary)",
-      padding: "7px 12px",
-      borderRadius: "20px",
-      fontSize: "11px",
-      fontWeight: "600"
-    }}>
-      ● Live Overview
-    </span>
+    <DemoBadge />
   </div>
 
   <table style={{

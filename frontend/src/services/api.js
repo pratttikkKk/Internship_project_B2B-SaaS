@@ -10,6 +10,34 @@ export class ApiError extends Error {
   }
 }
 
+/** What to show the user: the backend's per-field messages when it sent them, else its message. */
+export function errorText(err, fallback) {
+  const details = Array.isArray(err.details) ? err.details : [];
+  return details.map((d) => d.message).join(" | ") || err.message || fallback;
+}
+
+/** "Try again in about N minutes" from the Retry-After header of a 429 answer. */
+function retryHint(response) {
+  const seconds = Number(response.headers.get("retry-after"));
+  if (response.status !== 429 || !seconds) return "";
+  const minutes = Math.ceil(seconds / 60);
+  return ` (in about ${minutes} minute${minutes === 1 ? "" : "s"})`;
+}
+
+let unauthorizedHandler = null;
+
+/**
+ * Registers who is told when the backend refuses a session (HTTP 401 on a request that sent
+ * a token). A wrong password is also a 401, but that request sends no token.
+ * Returns a function that removes the handler again.
+ */
+export function onUnauthorized(handler) {
+  unauthorizedHandler = handler;
+  return () => {
+    if (unauthorizedHandler === handler) unauthorizedHandler = null;
+  };
+}
+
 export async function apiRequest(
   path,
   { method = "GET", body, token, tenantSlug, sendTenantHeader = false } = {}
@@ -49,10 +77,11 @@ export async function apiRequest(
 
   if (!response.ok || (payload && payload.success === false)) {
     const err = payload?.error || {};
+    if (response.status === 401 && token) unauthorizedHandler?.(token);
     throw new ApiError(
       response.status,
       err.code || `HTTP_${response.status}`,
-      err.message || `Request failed with status ${response.status}`,
+      (err.message || `Request failed with status ${response.status}`) + retryHint(response),
       err.details || null
     );
   }
@@ -94,6 +123,15 @@ export const api = {
 
   getMe: (tenantCtx, token) =>
     apiRequest("/api/auth/me", {
+      token,
+      tenantSlug: tenantCtx.slug,
+      sendTenantHeader: tenantCtx.source === "query",
+    }),
+
+  changePassword: (tenantCtx, token, { currentPassword, newPassword }) =>
+    apiRequest("/api/auth/password", {
+      method: "POST",
+      body: { currentPassword, newPassword },
       token,
       tenantSlug: tenantCtx.slug,
       sendTenantHeader: tenantCtx.source === "query",

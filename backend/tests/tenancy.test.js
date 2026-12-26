@@ -103,6 +103,23 @@ describe('tenant resolution', () => {
     expect(JSON.stringify(res.body)).not.toMatch(/admin/);
   });
 
+  test("a modified master record cannot give a tenant another tenant's database", async () => {
+    const tenants = require('../src/db/masterConnection').getMasterConnection().db.collection('tenants');
+    const setDb = (dbName) => tenants.updateOne({ slug: 'test-company-b' }, { $set: { dbName } });
+    clearTenantConnections(); // nothing is cached, so only the mapping rule can refuse
+    await setDb('tenant_test-company-a');
+    try {
+      const login = await request(app).post('/api/auth/login').set(asTenant('test-company-b')).send({ email: 'x@a.test', password: PW });
+      expect([login.status, login.body.error.code]).toEqual([500, 'TENANT_MISCONFIGURED']);
+      expect(JSON.stringify(login.body)).not.toContain('tenant_test');
+      expect((await request(app).get('/api/tenant').set(asTenant('test-company-a'))).status).toBe(200);
+    } finally {
+      await setDb('tenant_test-company-b');
+      clearTenantConnections();
+    }
+    expect((await request(app).get('/api/tenant').set(asTenant('test-company-b'))).status).toBe(200);
+  });
+
   test('query/body tenant fields are ignored for routing', async () => {
     const res = await request(app).get('/api/tenant?slug=test-company-b&dbName=tenant_test-company-b').set(asTenant('test-company-a'));
     expect(res.body.data.slug).toBe('test-company-a');

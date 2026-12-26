@@ -1,11 +1,13 @@
 import React, { useEffect, useState } from "react";
 import DashboardLayout from "../components/DashboardLayout";
 import { useTenantAuth } from "../context/TenantAuthContext";
-import { api } from "../services/api";
+import { api, errorText } from "../services/api";
 import { buildTenantUrl } from "../services/tenantservice";
 
+const BRANDING_FIELDS = ["primaryColor", "logo", "logoUrl", "welcomeMessage", "description"];
+
 function Tenants() {
-  const { hostInfo, tenant, token, hasPermission, refreshTenant } = useTenantAuth();
+  const { hostInfo, tenant, token, hasPermission, refreshTenant, applyBranding } = useTenantAuth();
   const canManageBranding = hasPermission("branding.manage");
 
   const [userCount, setUserCount] = useState(null);
@@ -22,30 +24,30 @@ function Tenants() {
   const [createdWorkspace, setCreatedWorkspace] = useState(null);
 
   // White-label branding state (PATCH /api/tenant/branding)
-  const [brandingDraft, setBrandingDraft] = useState(null);
+  // Holds only the fields the user has edited; everything else shows what is stored.
+  const [brandingDraft, setBrandingDraft] = useState({});
   const [brandingSaving, setBrandingSaving] = useState(false);
   const [brandingError, setBrandingError] = useState("");
   const [brandingSuccess, setBrandingSuccess] = useState("");
 
-  const brandingForm = brandingDraft || {
-    primaryColor: tenant?.primaryColor || "#6338d6",
-    logo: tenant?.branding?.logo || tenant?.logo || "",
-    logoUrl: tenant?.branding?.logoUrl ?? tenant?.logoUrl ?? "",
-    welcomeMessage: tenant?.branding?.welcomeMessage || tenant?.welcomeMessage || "",
-    description: tenant?.branding?.description || tenant?.description || "",
-  };
-  const setBrandingForm = (updater) => {
-    setBrandingDraft((prev) => {
-      const base = prev || {
-        primaryColor: tenant?.primaryColor || "#6338d6",
-        logo: tenant?.branding?.logo || tenant?.logo || "",
-        logoUrl: tenant?.branding?.logoUrl ?? tenant?.logoUrl ?? "",
-        welcomeMessage: tenant?.branding?.welcomeMessage || tenant?.welcomeMessage || "",
-        description: tenant?.branding?.description || tenant?.description || "",
-      };
-      return typeof updater === "function" ? updater(base) : updater;
-    });
-  };
+  const storedBranding = tenant?.branding || {};
+  const brandingForm = Object.fromEntries(
+    BRANDING_FIELDS.map((field) => [field, brandingDraft[field] ?? storedBranding[field] ?? ""])
+  );
+  // What PATCH /api/tenant/branding receives: edited fields whose value really differs. An
+  // emptied field is sent as null, which removes it and brings back the default.
+  const brandingChanges = Object.fromEntries(
+    Object.keys(brandingDraft)
+      .map((field) => [field, brandingDraft[field].trim()])
+      .filter(([field, value]) => value !== (storedBranding[field] ?? ""))
+      .map(([field, value]) => [field, value || null])
+  );
+  const hasBrandingChanges = Object.keys(brandingChanges).length > 0;
+
+  function editBranding(field, value) {
+    setBrandingDraft((prev) => ({ ...prev, [field]: value }));
+    setBrandingSuccess("");
+  }
 
   useEffect(() => {
     if (!hasPermission("users.read")) return;
@@ -65,24 +67,19 @@ function Tenants() {
     e.preventDefault();
     setBrandingError("");
     setBrandingSuccess("");
+    if (!hasBrandingChanges) return;
     setBrandingSaving(true);
+    const submitted = brandingDraft;
     try {
-      const payload = {
-        primaryColor: brandingForm.primaryColor.trim(),
-        logo: brandingForm.logo.trim() || null,
-        logoUrl: brandingForm.logoUrl.trim() || null,
-        welcomeMessage: brandingForm.welcomeMessage.trim() || null,
-        description: brandingForm.description.trim() || null,
-      };
-      await api.updateBranding(hostInfo, token, payload);
-      setBrandingDraft(null);
-      await refreshTenant();
-      setBrandingSuccess("Branding saved to Master DB and CSS variables updated globally.");
+      const res = await api.updateBranding(hostInfo, token, brandingChanges);
+      applyBranding(res.data);
+      // Keep anything typed while the request was running.
+      setBrandingDraft((prev) =>
+        Object.fromEntries(Object.entries(prev).filter(([field, value]) => value !== submitted[field]))
+      );
+      setBrandingSuccess("Branding saved. The new look is applied to this workspace.");
     } catch (err) {
-      const detail = Array.isArray(err.details) && err.details.length
-        ? err.details.map((d) => `${d.field}: ${d.message}`).join(" | ")
-        : "";
-      setBrandingError(detail || err.message || "Failed to update branding");
+      setBrandingError(errorText(err, "Failed to update branding"));
     } finally {
       setBrandingSaving(false);
     }
@@ -105,10 +102,7 @@ function Tenants() {
       setForm({ companyName: "", slug: "", adminName: "", adminEmail: "", password: "" });
       setShowRegisterForm(false);
     } catch (err) {
-      const detail = Array.isArray(err.details) && err.details.length
-        ? err.details.map((d) => `${d.field}: ${d.message}`).join(" | ")
-        : "";
-      setError(detail || err.message || "Tenant provisioning failed");
+      setError(errorText(err, "Tenant provisioning failed"));
     } finally {
       setSubmitting(false);
     }
@@ -331,7 +325,7 @@ function Tenants() {
             ["Status", tenant?.status || "—", "Master DB state", "✓"],
             [
               "Subscription Plan",
-              tenant?.subscription?.plan || "Standard",
+              tenant?.subscription?.plan || "Not specified",
               `Max Users: ${maxUsers}`,
               "💳",
             ],
@@ -454,16 +448,16 @@ function Tenants() {
                   <input
                     type="color"
                     disabled={!canManageBranding}
-                    value={/^#[0-9a-f]{6}$/i.test(brandingForm.primaryColor) ? brandingForm.primaryColor : "#6338d6"}
-                    onChange={(e) => setBrandingForm({ ...brandingForm, primaryColor: e.target.value })}
+                    value={/^#[0-9a-f]{6}$/i.test(brandingForm.primaryColor) ? brandingForm.primaryColor : tenant?.primaryColor}
+                    onChange={(e) => editBranding("primaryColor", e.target.value)}
                     style={{ width: "44px", height: "40px", border: "1px solid #e4dcf8", borderRadius: "8px", cursor: canManageBranding ? "pointer" : "default" }}
                   />
                   <input
                     type="text"
                     disabled={!canManageBranding}
                     value={brandingForm.primaryColor}
-                    onChange={(e) => setBrandingForm({ ...brandingForm, primaryColor: e.target.value })}
-                    placeholder="#2563eb"
+                    onChange={(e) => editBranding("primaryColor", e.target.value)}
+                    placeholder={tenant?.primaryColor}
                     style={{ flex: 1, padding: "10px 12px", border: "1px solid #e4dcf8", borderRadius: "8px" }}
                   />
                 </div>
@@ -476,8 +470,8 @@ function Tenants() {
                   disabled={!canManageBranding}
                   maxLength={40}
                   value={brandingForm.logo}
-                  onChange={(e) => setBrandingForm({ ...brandingForm, logo: e.target.value })}
-                  placeholder="ACME"
+                  onChange={(e) => editBranding("logo", e.target.value)}
+                  placeholder={tenant?.name}
                   style={{ width: "100%", marginTop: "8px", padding: "10px 12px", border: "1px solid #e4dcf8", borderRadius: "8px", boxSizing: "border-box" }}
                 />
               </label>
@@ -488,7 +482,7 @@ function Tenants() {
                   type="text"
                   disabled={!canManageBranding}
                   value={brandingForm.logoUrl}
-                  onChange={(e) => setBrandingForm({ ...brandingForm, logoUrl: e.target.value })}
+                  onChange={(e) => editBranding("logoUrl", e.target.value)}
                   placeholder="/logos/acme.svg"
                   style={{ width: "100%", marginTop: "8px", padding: "10px 12px", border: "1px solid #e4dcf8", borderRadius: "8px", boxSizing: "border-box" }}
                 />
@@ -501,8 +495,8 @@ function Tenants() {
                   disabled={!canManageBranding}
                   maxLength={120}
                   value={brandingForm.welcomeMessage}
-                  onChange={(e) => setBrandingForm({ ...brandingForm, welcomeMessage: e.target.value })}
-                  placeholder="Welcome to ACME Technologies"
+                  onChange={(e) => editBranding("welcomeMessage", e.target.value)}
+                  placeholder={`Welcome to ${tenant?.name}`}
                   style={{ width: "100%", marginTop: "8px", padding: "10px 12px", border: "1px solid #e4dcf8", borderRadius: "8px", boxSizing: "border-box" }}
                 />
               </label>
@@ -514,7 +508,7 @@ function Tenants() {
                   disabled={!canManageBranding}
                   maxLength={200}
                   value={brandingForm.description}
-                  onChange={(e) => setBrandingForm({ ...brandingForm, description: e.target.value })}
+                  onChange={(e) => editBranding("description", e.target.value)}
                   placeholder="Sign in to access your workspace"
                   style={{ width: "100%", marginTop: "8px", padding: "10px 12px", border: "1px solid #e4dcf8", borderRadius: "8px", boxSizing: "border-box" }}
                 />
@@ -525,7 +519,7 @@ function Tenants() {
               <div style={{ display: "flex", gap: "12px", marginTop: "18px", flexWrap: "wrap" }}>
                 <button
                   type="submit"
-                  disabled={brandingSaving}
+                  disabled={brandingSaving || !hasBrandingChanges}
                   style={{
                     background: "var(--tenant-primary)",
                     color: "white",
@@ -533,14 +527,15 @@ function Tenants() {
                     padding: "11px 20px",
                     borderRadius: "8px",
                     fontWeight: "bold",
-                    cursor: "pointer",
+                    cursor: brandingSaving || !hasBrandingChanges ? "not-allowed" : "pointer",
+                    opacity: brandingSaving || !hasBrandingChanges ? 0.55 : 1,
                   }}
                 >
                   {brandingSaving ? "Saving Branding..." : "Save Branding"}
                 </button>
                 <button
                   type="button"
-                  onClick={() => setBrandingForm({ ...brandingForm, logoUrl: "" })}
+                  onClick={() => editBranding("logoUrl", "")}
                   style={{
                     background: "color-mix(in srgb, var(--tenant-primary) 12%, white)",
                     color: "var(--tenant-primary)",

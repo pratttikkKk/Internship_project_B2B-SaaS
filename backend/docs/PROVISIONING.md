@@ -66,7 +66,7 @@ The registry never contains users, passwords or connection strings.
 
 ## Provisioning lifecycle
 ```
-claim slug ──▶ check tenant DB is empty ──▶ create users collection + indexes ──▶ create owner ──▶ status: active
+claim slug ──▶ check tenant DB is empty ──▶ create users, roles + indexes ──▶ create owner ──▶ status: active
  (insert, status          (an existing DB is never                                 (scrypt hash,
   "provisioning",          reused, changed or dropped)                              role "owner")
   attemptId)
@@ -78,8 +78,9 @@ claim slug ──▶ check tenant DB is empty ──▶ create users collection 
    (default 15 minutes), can be taken over atomically by a new attempt.
 2. **Empty check.** If `tenant_<slug>` already has collections, provisioning stops with `409` and the
    database isn't touched.
-3. **Initialise.** Create the `users` collection explicitly, so the database exists in Atlas, and its
-   indexes (unique `email`). No other collections are created.
+3. **Initialise.** Create the `users` and `roles` collections explicitly, so the database exists in Atlas, with their
+   indexes (unique `email`, unique role `name`), and store the built-in `owner`, `admin` and `member` roles.
+   Companies registered before this was added have no stored roles; their users get the same built-in permissions.
 4. **Owner.** Create the first user in the tenant database with `role: "owner"` and an scrypt
    `passwordHash` (`src/utils/password.js`, built into Node).
 5. **Activate.** Set `status: "active"`, but only if this attempt still holds the claim.
@@ -117,7 +118,8 @@ can never be used.
    restart the backend.
 4. Register one test company. Check that `tenantos_master.tenants` shows it as `active` and that
    `tenant_<slug>.users` contains one owner.
-5. Before exposing the endpoint publicly, add rate limiting and bot protection. Neither exists yet.
+5. Before exposing the endpoint publicly, add bot protection. Attempts are already limited per IP
+   (`RATE_LIMIT_REGISTER_MAX`, 5 per 15 minutes).
 
 ## Tests
 - `tests/registration.test.js` runs with provisioning enabled against local throwaway databases. It

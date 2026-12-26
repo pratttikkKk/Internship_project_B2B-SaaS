@@ -21,6 +21,9 @@ async function connectMaster(opts = {}) {
       dbName,
       serverSelectionTimeoutMS: config.serverSelectionTimeoutMS,
       maxPoolSize: config.maxPoolSize,
+      socketTimeoutMS: config.mongoOperationTimeoutMS,
+      connectTimeoutMS: config.mongoOperationTimeoutMS, // also bounds the driver's own health checks
+      waitQueueTimeoutMS: config.mongoOperationTimeoutMS,
       autoIndex: true,
     });
     conn.on('error', (err) => console.error('[mongo] connection error:', err.message));
@@ -49,9 +52,32 @@ function getMasterConnection() {
   return baseConnection;
 }
 
-/** Raw driver collection for tenants (read-only use; we don't own its schema). */
+/** Raw driver collection for tenants, without a Mongoose schema. Written by registration and the branding API. */
 function getTenantsCollection(collectionName = config.tenantsCollection) {
   return getMasterConnection().db.collection(collectionName);
+}
+
+const PING_TIMEOUT_MS = 2000;
+let pendingPing = null;
+
+/**
+ * True if the server answers right now. readyState alone keeps saying "connected" while a
+ * frozen server ignores requests. Callers share one ping, so health checks cannot use up the pool.
+ */
+async function isDatabaseResponsive(timeoutMs = PING_TIMEOUT_MS) {
+  if (!baseConnection || baseConnection.readyState !== 1) return false;
+  if (!pendingPing) {
+    pendingPing = baseConnection.db.command({ ping: 1 })
+      .then(() => true, () => false)
+      .finally(() => { pendingPing = null; });
+  }
+  let timer;
+  const timeout = new Promise((resolve) => { timer = setTimeout(resolve, timeoutMs, false); });
+  try {
+    return await Promise.race([pendingPing, timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 async function disconnectMaster() {
@@ -62,4 +88,10 @@ async function disconnectMaster() {
   }
 }
 
-module.exports = { connectMaster, getMasterConnection, getTenantsCollection, disconnectMaster };
+module.exports = {
+  connectMaster,
+  getMasterConnection,
+  getTenantsCollection,
+  isDatabaseResponsive,
+  disconnectMaster,
+};

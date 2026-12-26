@@ -3,10 +3,13 @@ const mongoose = require('mongoose');
 const AppError = require('./AppError');
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-const { USER_ROLES } = require('../models/user.model');
 
 const USER_FIELDS = new Set(['name', 'email', 'status', 'role', 'password']);
 const USER_UPDATE_FIELDS = USER_FIELDS;
+
+/** Role names are stored in lower case; every later check must see that same form. */
+const normalizeRole = (role) => (typeof role === 'string' ? role.trim().toLowerCase() : '');
+const isRoleName = (role) => role.length >= 2 && role.length <= 50;
 
 function validateCreateUser(body) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
@@ -27,8 +30,8 @@ function validateCreateUser(body) {
   if (status !== undefined && !['active', 'inactive'].includes(status)) {
     errors.push({ field: 'status', message: "status must be 'active' or 'inactive'" });
   }
-  if (body.role !== undefined && !USER_ROLES.includes(body.role)) {
-    errors.push({ field: 'role', message: `role must be one of: ${USER_ROLES.join(', ')}` });
+  if (body.role !== undefined && !isRoleName(normalizeRole(body.role))) {
+    errors.push({ field: 'role', message: 'role must be a role name of 2-50 characters' });
   }
   // The administrator sets the employee's initial password; it is hashed by the controller.
   const pwProblem = passwordProblem(body.password);
@@ -37,7 +40,7 @@ function validateCreateUser(body) {
 
   const out = { name: name.trim(), email: email.trim().toLowerCase(), password: body.password };
   if (status) out.status = status;
-  if (body.role !== undefined) out.role = body.role;
+  if (body.role !== undefined) out.role = normalizeRole(body.role);
   return out;
 }
 
@@ -64,8 +67,8 @@ function validateUpdateUser(body) {
   if (status !== undefined && !['active', 'inactive'].includes(status)) {
     errors.push({ field: 'status', message: "status must be 'active' or 'inactive'" });
   }
-  if (role !== undefined && !USER_ROLES.includes(role)) {
-    errors.push({ field: 'role', message: `role must be one of: ${USER_ROLES.join(', ')}` });
+  if (role !== undefined && !isRoleName(normalizeRole(role))) {
+    errors.push({ field: 'role', message: 'role must be a role name of 2-50 characters' });
   }
   if (password !== undefined) {
     const pwProblem = passwordProblem(password);
@@ -77,9 +80,32 @@ function validateUpdateUser(body) {
   if (name !== undefined) out.name = name.trim();
   if (email !== undefined) out.email = email.trim().toLowerCase();
   if (status !== undefined) out.status = status;
-  if (role !== undefined) out.role = role;
+  if (role !== undefined) out.role = normalizeRole(role);
   if (password !== undefined) out.password = password;
   return out;
+}
+
+const PASSWORD_CHANGE_FIELDS = new Set(['currentPassword', 'newPassword']);
+
+/** Validates POST /api/auth/password. The account is always the signed-in one, never a field. */
+function validatePasswordChange(body) {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    throw new AppError(400, 'VALIDATION_ERROR', 'Request body must be a JSON object');
+  }
+  const errors = Object.keys(body).filter((k) => !PASSWORD_CHANGE_FIELDS.has(k))
+    .map((k) => ({ field: k, message: 'Field is not allowed' }));
+
+  const { currentPassword, newPassword } = body;
+  if (typeof currentPassword !== 'string' || !currentPassword) {
+    errors.push({ field: 'currentPassword', message: 'Current password is required' });
+  }
+  const problem = passwordProblem(newPassword);
+  if (problem) errors.push({ field: 'newPassword', message: `New ${problem}` });
+  else if (newPassword === currentPassword) {
+    errors.push({ field: 'newPassword', message: 'New password must be different from the current one' });
+  }
+  if (errors.length) throw new AppError(400, 'VALIDATION_ERROR', 'Validation failed', errors);
+  return { currentPassword, newPassword };
 }
 
 function validateObjectId(id) {
@@ -243,6 +269,7 @@ function validateBrandingUpdate(body) {
 module.exports = {
   validateCreateUser,
   validateUpdateUser,
+  validatePasswordChange,
   validateObjectId,
   validatePagination,
   validateCompanyRegistration,

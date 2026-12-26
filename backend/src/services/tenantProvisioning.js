@@ -5,6 +5,7 @@ const AppError = require('../utils/AppError');
 const { getTenantsCollection } = require('../db/masterConnection');
 const { getTenantConnection } = require('../db/tenantConnectionManager');
 const { getUserModel } = require('../models/user.model');
+const { getRoleModel, createMissingBuiltInRoles } = require('../models/role.model');
 const { hashPassword } = require('../utils/password');
 const { tenantDbNameFor } = require('../utils/tenantNaming');
 
@@ -20,7 +21,8 @@ const { tenantDbNameFor } = require('../utils/tenantNaming');
  *     A record that is "failed" (or "provisioning" but stale) can be re-claimed atomically.
  *  2. Refuse to touch the tenant DB unless it is empty: an existing database is never reused,
  *     altered or dropped.
- *  3. Create the users collection + indexes, then the owner account (hashed password).
+ *  3. Create the users and roles collections + indexes, store the built-in roles, then
+ *     create the owner account (hashed password).
  *  4. Flip the record to "active" only if this attempt still holds the claim.
  *
  * On failure the attempt (while still holding its claim) drops only the collections it
@@ -34,9 +36,15 @@ const NAMESPACE_EXISTS = 48;
 // Individual steps live on an object so tests can inject failures.
 const steps = {
   async initTenantDatabase(conn) {
-    const User = getUserModel(conn);
-    await User.createCollection().catch((err) => { if (err.code !== NAMESPACE_EXISTS) throw err; });
-    await User.createIndexes();
+    const Role = getRoleModel(conn);
+    for (const Model of [getUserModel(conn), Role]) {
+      // Mongoose also starts this by itself for a new model. Let that finish first, or it could
+      // recreate a collection after a failed attempt has been cleaned up.
+      await Model.init().catch(() => {});
+      await Model.createCollection().catch((err) => { if (err.code !== NAMESPACE_EXISTS) throw err; });
+      await Model.createIndexes();
+    }
+    await createMissingBuiltInRoles(Role);
   },
 
   async createOwner(conn, { name, email, password }) {

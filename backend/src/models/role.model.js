@@ -73,9 +73,19 @@ async function getRolePermissions(Role, roleName) {
   return doc ? [...doc.permissions] : [...(DEFAULT_ROLE_PERMISSIONS[roleName] || [])];
 }
 
+/** Stores the built-in roles a tenant does not have yet. Roles that already exist are left as they are. */
+async function createMissingBuiltInRoles(Role) {
+  for (const name of BUILT_IN_ROLES) {
+    if (!(await Role.exists({ name }))) {
+      await Role.create({ name, permissions: DEFAULT_ROLE_PERMISSIONS[name], isSystem: true });
+    }
+  }
+}
+
 module.exports = {
   getRoleModel,
   getRolePermissions,
+  createMissingBuiltInRoles,
   ALL_PERMISSIONS,
   OWNER_ONLY_PERMISSIONS,
   DEFAULT_ROLE_PERMISSIONS,
