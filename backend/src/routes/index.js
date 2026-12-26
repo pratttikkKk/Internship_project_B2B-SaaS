@@ -1,10 +1,10 @@
 'use strict';
 const express = require('express');
-const mongoose = require('mongoose');
 const config = require('../config/env');
 const tenantContext = require('../middleware/tenantContext');
 const { authenticate, requirePermission } = require('../middleware/auth');
 const { createRateLimiter } = require('../middleware/rateLimit');
+const { isDatabaseResponsive } = require('../db/masterConnection');
 const asyncHandler = require('../utils/asyncHandler');
 const users = require('../controllers/users.controller');
 const companies = require('../controllers/companies.controller');
@@ -20,21 +20,11 @@ const registerLimiter = createRateLimiter({
   keyPrefix: 'register',
 });
 
-const loginLimiter = createRateLimiter({
-  windowMs: config.rateLimitWindowMs,
-  max: config.rateLimitLoginMax,
-  keyPrefix: 'login',
-});
-
 // Public, tenant-agnostic.
-router.get('/health', (req, res) => {
-  let db = 'disconnected';
-  try {
-    const { getMasterConnection } = require('../db/masterConnection');
-    db = getMasterConnection().readyState === mongoose.STATES.connected ? 'connected' : 'disconnected';
-  } catch { /* not connected */ }
+router.get('/health', asyncHandler(async (req, res) => {
+  const db = (await isDatabaseResponsive()) ? 'connected' : 'disconnected';
   res.status(db === 'connected' ? 200 : 503).json({ success: db === 'connected', data: { status: db === 'connected' ? 'ok' : 'degraded', database: db } });
-});
+}));
 
 // Platform-level (no tenant context): creates a new tenant. Gated by ALLOW_TENANT_PROVISIONING.
 router.post('/companies/register', registerLimiter, asyncHandler(companies.registerCompany));
@@ -43,8 +33,11 @@ router.post('/companies/register', registerLimiter, asyncHandler(companies.regis
 router.get('/tenant', tenantContext, (req, res) => res.json({ success: true, data: req.tenant }));
 // Branding is read via GET /api/tenant; only owners (branding.manage) may change it.
 router.patch('/tenant/branding', tenantContext, authenticate, requirePermission('branding.manage'), asyncHandler(branding.updateBranding));
-router.post('/auth/login', tenantContext, loginLimiter, asyncHandler(auth.login));
+// Failed logins are limited inside the controller, where the outcome is known.
+router.post('/auth/login', tenantContext, asyncHandler(auth.login));
 router.get('/auth/me', tenantContext, authenticate, auth.me);
+// No permission needed: it only ever changes the caller's own password.
+router.post('/auth/password', tenantContext, authenticate, asyncHandler(auth.changePassword));
 
 router.get('/users', tenantContext, authenticate, requirePermission('users.read'), asyncHandler(users.listUsers));
 router.post('/users', tenantContext, authenticate, requirePermission('users.create'), asyncHandler(users.createUser));

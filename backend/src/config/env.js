@@ -1,7 +1,7 @@
 'use strict';
 require('dotenv').config({ quiet: true });
 
-const { resolveNodeEnv, assertProductionSecrets, DEV_JWT_SECRET } = require('./envRules');
+const { resolveNodeEnv, assertProductionSecrets, resolveTrustProxy, DEV_JWT_SECRET } = require('./envRules');
 
 const NODE_ENV = resolveNodeEnv(process.env.NODE_ENV);
 const isDevLike = NODE_ENV === 'development' || NODE_ENV === 'test';
@@ -30,16 +30,22 @@ const config = Object.freeze({
   allowTenantProvisioning: toBool(process.env.ALLOW_TENANT_PROVISIONING, false),
   // A "provisioning" registry record older than this is treated as abandoned and may be reclaimed.
   provisioningStaleMs: Number(process.env.PROVISIONING_STALE_MS) || 15 * 60 * 1000,
-  trustProxy: toBool(process.env.TRUST_PROXY, false),
+  // false, a hop count, or a list of proxy addresses. Never "trust everyone".
+  trustProxy: resolveTrustProxy(process.env.TRUST_PROXY),
   maxTenantConnections: Number(process.env.MAX_TENANT_CONNECTIONS) || 100,
   // Socket pool size of the single shared Mongo connection (master + every tenant via useDb).
   maxPoolSize: Number(process.env.MONGO_MAX_POOL_SIZE) || 20,
   serverSelectionTimeoutMS: Number(process.env.MONGO_SERVER_SELECTION_TIMEOUT_MS) || 10000,
+  // Longest wait for one database reply, a new socket, or a free pool slot. Without it a
+  // database that stops answering leaves every request hanging.
+  mongoOperationTimeoutMS: Number(process.env.MONGO_OPERATION_TIMEOUT_MS) || 10000,
   corsAllowSubdomains: toBool(process.env.CORS_ALLOW_SUBDOMAINS, false),
   jwtSecret: process.env.JWT_SECRET || (isDevLike ? DEV_JWT_SECRET : ''),
   jwtExpiresInSec: Number(process.env.JWT_EXPIRES_IN_SEC) || 3600,
   rateLimitWindowMs: Number(process.env.RATE_LIMIT_WINDOW_MS) || 15 * 60 * 1000,
+  // Failed logins per window: for one account (tenant + email + IP), and for one IP in total.
   rateLimitLoginMax: Number(process.env.RATE_LIMIT_LOGIN_MAX) || 10,
+  rateLimitLoginIpMax: Number(process.env.RATE_LIMIT_LOGIN_IP_MAX) || 100,
   rateLimitRegisterMax: Number(process.env.RATE_LIMIT_REGISTER_MAX) || 5,
 });
 
@@ -48,6 +54,9 @@ if (!Number.isInteger(config.port) || config.port <= 0 || config.port > 65535) {
 }
 if (!Number.isInteger(config.maxPoolSize) || config.maxPoolSize < 1 || config.maxPoolSize > 500) {
   throw new Error(`Invalid MONGO_MAX_POOL_SIZE configuration: ${process.env.MONGO_MAX_POOL_SIZE}`);
+}
+if (!Number.isInteger(config.mongoOperationTimeoutMS) || config.mongoOperationTimeoutMS < 100) {
+  throw new Error(`Invalid MONGO_OPERATION_TIMEOUT_MS configuration: ${process.env.MONGO_OPERATION_TIMEOUT_MS}`);
 }
 if (NODE_ENV === 'production' && !process.env.JEST_WORKER_ID) {
   assertProductionSecrets(process.env);

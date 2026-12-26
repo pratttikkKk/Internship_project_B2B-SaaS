@@ -4,6 +4,10 @@
  * Idempotently seeds sample active tenants in the master registry (`tenantos_master.tenants`)
  * and creates their isolated tenant databases (`tenant_<slug>`) with default roles and users.
  * Safe to run multiple times; existing records are never overwritten.
+ *
+ * Only a local MongoDB is seeded. Any other MONGO_URI (Atlas, another machine) is refused
+ * before connecting, with exit code 3, unless this is asked for explicitly:
+ *   npm run db:seed -- --allow-remote
  */
 const config = require('../src/config/env');
 const {
@@ -13,9 +17,13 @@ const {
 } = require('../src/db/masterConnection');
 const { getTenantConnection } = require('../src/db/tenantConnectionManager');
 const { getUserModel } = require('../src/models/user.model');
-const { getRoleModel, DEFAULT_ROLE_PERMISSIONS } = require('../src/models/role.model');
+const { getRoleModel, createMissingBuiltInRoles } = require('../src/models/role.model');
 const { hashPassword } = require('../src/utils/password');
 const { tenantDbNameFor } = require('../src/utils/tenantNaming');
+const { isLocalUri, redactMongoUri } = require('../src/utils/redactUri');
+
+const ALLOW_REMOTE = '--allow-remote';
+const EXIT_REFUSED = 3; // scripts/setup.mjs tells this apart from a failed seed
 
 const SEED_TENANTS = [
   {
@@ -129,8 +137,9 @@ async function seedTenant(tenantsCol, spec, passwordHash) {
     { upsert: true }
   );
 
+  // Tenants seeded before logos existed get the sample logo; a logo that is already set stays.
   await tenantsCol.updateOne(
-    { slug: spec.slug },
+    { slug: spec.slug, branding: { $type: 'object' }, 'branding.logoUrl': { $exists: false } },
     {
       $set: {
         "branding.logoUrl": spec.branding.logoUrl,
@@ -142,12 +151,7 @@ async function seedTenant(tenantsCol, spec, passwordHash) {
   const Role = getRoleModel(conn);
   const User = getUserModel(conn);
 
-  for (const [roleName, permissions] of Object.entries(DEFAULT_ROLE_PERMISSIONS)) {
-    const exists = await Role.findOne({ name: roleName });
-    if (!exists) {
-      await Role.create({ name: roleName, permissions, isSystem: true });
-    }
-  }
+  await createMissingBuiltInRoles(Role);
 
   for (const u of spec.users) {
     const exists = await User.findOne({ email: u.email });
@@ -165,8 +169,27 @@ async function seedTenant(tenantsCol, spec, passwordHash) {
   console.log(`✔ Seeded ${spec.slug} → ${dbName} (owner: ${spec.users[0].email})`);
 }
 
+/** True if the configured database may be seeded. Decided before any connection is opened. */
+function mayWriteToTarget(args) {
+  const unknown = args.filter((arg) => arg !== ALLOW_REMOTE);
+  if (unknown.length) throw new Error(`Unknown option(s): ${unknown.join(', ')}. The only option is ${ALLOW_REMOTE}.`);
+  if (isLocalUri(config.mongoUri)) return true;
+  const target = redactMongoUri(config.mongoUri);
+  if (args.includes(ALLOW_REMOTE)) {
+    console.warn(`! ${ALLOW_REMOTE}: writing sample data to ${target}`);
+    return true;
+  }
+  console.error(`✖ Refusing to seed: MONGO_URI is not a local MongoDB (${target}). Nothing was written.`);
+  console.error(`  To write sample data there on purpose, run: npm --prefix backend run db:seed -- ${ALLOW_REMOTE}`);
+  return false;
+}
+
 (async () => {
   try {
+    if (!mayWriteToTarget(process.argv.slice(2))) {
+      process.exitCode = EXIT_REFUSED;
+      return;
+    }
     await connectMaster();
     const tenantsCol = getTenantsCollection();
     await tenantsCol.createIndex({ slug: 1 }, { unique: true, name: 'slug_unique' });

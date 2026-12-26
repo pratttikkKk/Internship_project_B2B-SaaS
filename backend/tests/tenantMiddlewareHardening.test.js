@@ -125,6 +125,7 @@ describe('tenant resolution and connection selection (mocked master DB)', () => 
     globex: { _id: 'id-globex', name: 'Globex', slug: 'globex', status: 'active', dbName: 'tenant_globex' },
     paused: { _id: 'id-paused', name: 'Paused', slug: 'paused', status: 'suspended', dbName: 'tenant_paused' },
     evil: { _id: 'id-evil', name: 'Evil', slug: 'evil', status: 'active', dbName: 'tenantos_master' },
+    thief: { _id: 'id-thief', name: 'Thief', slug: 'thief', status: 'active', dbName: 'tenant_acme' },
   };
   let tenantContext;
   let tenantConnections;
@@ -156,6 +157,7 @@ describe('tenant resolution and connection selection (mocked master DB)', () => 
     ['nobody.localhost', 404, 'TENANT_NOT_FOUND'],
     ['paused.localhost', 403, 'TENANT_INACTIVE'],
     ['evil.localhost', 500, 'TENANT_MISCONFIGURED'],
+    ['thief.localhost', 500, 'TENANT_MISCONFIGURED'], // its record names another tenant's database
   ])('host %s is rejected with %i %s', async (host, status, code) => {
     const { req, err } = await run(fakeReq(host));
     expect(err).toMatchObject({ status, code });
@@ -182,6 +184,18 @@ describe('tenant resolution and connection selection (mocked master DB)', () => 
     expect(a).not.toBe(b);
     expect(a2).toBe(a);
     expect(useDb).toHaveBeenCalledTimes(2);
+  });
+
+  test("a record naming another tenant's database never blocks that tenant", async () => {
+    expect((await run(fakeReq('thief.localhost'))).err).toMatchObject({ code: 'TENANT_MISCONFIGURED' });
+    const { req, err } = await run(fakeReq('acme.localhost'));
+    expect(err).toBeUndefined();
+    expect(req.db).toEqual({ name: 'tenant_acme' });
+  });
+
+  test("getTenantConnection refuses another tenant's database before anyone has opened it", () => {
+    expect(() => tenantConnections.getTenantConnection({ slug: 'thief', dbName: 'tenant_acme' })).toThrow(/Refusing/);
+    expect(useDb).not.toHaveBeenCalled();
   });
 
   test('cache ownership: one slug cannot take another slug\'s cached database', () => {

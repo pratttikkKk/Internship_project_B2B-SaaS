@@ -10,6 +10,7 @@ const { createApp } = require('../src/app');
 const { getMasterConnection } = require('../src/db/masterConnection');
 const provisioning = require('../src/services/tenantProvisioning');
 const { verifyPassword } = require('../src/utils/password');
+const { DEFAULT_ROLE_PERMISSIONS } = require('../src/models/role.model');
 const { isLocalUri } = require('../src/utils/redactUri');
 const { setupTestDatabases, teardownTestDatabases } = require('./helpers');
 
@@ -69,9 +70,9 @@ describe('successful registration', () => {
     expect(idx.find((i) => i.name === 'dbName_unique')).toMatchObject({ unique: true });
   });
 
-  test('tenant DB has the users collection, email index and one hashed owner', async () => {
+  test('tenant DB has the users and roles collections, email index and one hashed owner', async () => {
     const db = tenantDb('reg-acme');
-    expect((await db.listCollections().toArray()).map((c) => c.name)).toEqual(['users']);
+    expect((await db.listCollections().toArray()).map((c) => c.name).sort()).toEqual(['roles', 'users']);
     expect((await db.collection('users').indexes()).map((i) => i.name)).toContain('email_1');
     const users = await db.collection('users').find().toArray();
     expect(users).toHaveLength(1);
@@ -80,6 +81,31 @@ describe('successful registration', () => {
     expect(JSON.stringify(users[0])).not.toContain('StrongPassword123!');
     expect(await verifyPassword('StrongPassword123!', users[0].passwordHash)).toBe(true);
     expect(await verifyPassword('wrong-password', users[0].passwordHash)).toBe(false);
+  });
+
+  test('the new company has the built-in roles, and only its owner can manage them', async () => {
+    const api = (method, url, token) => request(app)[method](url).set('X-Tenant-Slug', 'reg-acme')
+      .set('Authorization', `Bearer ${token}`);
+    const signIn = async (email) => (await request(app).post('/api/auth/login').set('X-Tenant-Slug', 'reg-acme')
+      .send({ email, password: 'StrongPassword123!' })).body.data.token;
+    const owner = await signIn('owner@reg-acme.test');
+
+    const { body: list } = await api('get', '/api/roles', owner);
+    expect(list.data.map(({ name, permissions, isSystem }) => ({ name, permissions, isSystem }))).toEqual(
+      ['admin', 'member', 'owner'].map((name) => ({ name, permissions: DEFAULT_ROLE_PERMISSIONS[name], isSystem: true }))
+    );
+    expect((await tenantDb('reg-acme').collection('roles').indexes()).find((i) => i.key.name)).toMatchObject({ unique: true });
+
+    for (const role of ['admin', 'member']) {
+      const created = await api('post', '/api/users', owner).send({ name: role, email: `${role}@roles.test`, password: 'StrongPassword123!', role });
+      expect(created.status).toBe(201);
+      const token = await signIn(`${role}@roles.test`);
+      expect((await api('get', '/api/users', token)).status).toBe(200);
+      expect((await api('get', '/api/roles', token)).status).toBe(role === 'admin' ? 200 : 403);
+      expect((await api('post', '/api/roles', token).send({ name: 'extra', permissions: [] })).status).toBe(403);
+      expect((await api('delete', `/api/users/${created.body.data.id}`, owner)).status).toBe(200);
+    }
+    expect((await api('patch', '/api/roles/member', owner).send({ permissions: [] })).body.error.code).toBe('SYSTEM_ROLE');
   });
 
   test('master DB holds no tenant users', async () => {
@@ -229,6 +255,7 @@ describe('failure handling', () => {
     expect(retry.status).toBe(201);
     expect((await registry('reg-ownerfail')).status).toBe('active');
     expect(await tenantDb('reg-ownerfail').collection('users').countDocuments()).toBe(1);
+    expect(await tenantDb('reg-ownerfail').collection('roles').countDocuments()).toBe(3);
   });
 
   test('an existing non-empty database is never reused or dropped', async () => {

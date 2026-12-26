@@ -24,4 +24,7 @@ function tenantDbNameFor(slug) {
   return dbName;
 }
 
-module.exports = { isValidSlug, isValidTenantDbName, tenantDbNameFor, RESERVED_SLUGS };
+/** True only for the tenant's own database, so a registry record can never name another tenant's. */
+const isOwnTenantDbName = (slug, dbName) => isValidSlug(slug) && isValidTenantDbName(dbName) && dbName === `tenant_${slug}`;
+
+module.exports = { isValidSlug, isValidTenantDbName, isOwnTenantDbName, tenantDbNameFor, RESERVED_SLUGS };

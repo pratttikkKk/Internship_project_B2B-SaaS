@@ -1,42 +1,43 @@
 'use strict';
 /**
- * READ-ONLY check against the real development master DB (tenantos_master).
- * Verifies that the real Company A / Company B records resolve to their real
- * databases. Performs no writes. Skips if the DB or records are unavailable.
+ * READ-ONLY check against a real local master DB (tenantos_master): the real Company A /
+ * Company B records must resolve to their real databases. Performs no writes.
+ *
+ * The normal test run uses an in-memory MongoDB, so these are reported as SKIPPED unless
+ * a local server is named explicitly:
+ *   REAL_MASTER_URI=mongodb://127.0.0.1:27017 npm test -- tests/realMaster.test.js
  */
-const mongoose = require('mongoose');
+const { isLocalUri } = require('../src/utils/redactUri');
 
-const URI = process.env.MONGO_URI;
-let conn;
-let available = false;
-
-beforeAll(async () => {
-  try {
-    conn = await mongoose.createConnection(URI, { dbName: 'tenantos_master', serverSelectionTimeoutMS: 2000 }).asPromise();
-    available = (await conn.db.collection('tenants').countDocuments({ slug: { $in: ['company-a', 'company-b'] } })) === 2;
-  } catch { available = false; }
-});
-afterAll(async () => { if (conn) await conn.close(); });
-
-test.each([
+const URI = process.env.REAL_MASTER_URI;
+const cases = [
   ['company-a', 'tenant_company-a'],
   ['company-b', 'tenant_company-b'],
-])('real master: %s resolves to %s', async (slug, expectedDb) => {
-  if (!available) return console.warn('real tenantos_master not available; skipped');
-  // Exercise the production resolver against the real master DB.
-  jest.resetModules();
-  process.env.MASTER_DB_NAME = 'tenantos_master';
-  const master = require('../src/db/masterConnection');
-  const { resolveTenantBySlug } = require('../src/services/tenantResolver');
-  const { getTenantConnection } = require('../src/db/tenantConnectionManager');
-  await master.connectMaster();
-  try {
+];
+const savedEnv = { ...process.env };
+let master;
+
+(URI ? describe : describe.skip)('real master', () => {
+  beforeAll(async () => {
+    if (!isLocalUri(URI)) throw new Error('REAL_MASTER_URI must be a local MongoDB');
+    process.env.MONGO_URI = URI;
+    process.env.MASTER_DB_NAME = 'tenantos_master';
+    jest.resetModules();
+    master = require('../src/db/masterConnection');
+    await master.connectMaster();
+  });
+  afterAll(async () => {
+    if (master) await master.disconnectMaster();
+    process.env = savedEnv;
+  });
+
+  test.each(cases)('%s resolves to %s', async (slug, expectedDb) => {
+    // Exercise the production resolver; no models are created, so no indexes are built.
+    const { resolveTenantBySlug } = require('../src/services/tenantResolver');
+    const { getTenantConnection } = require('../src/db/tenantConnectionManager');
     const t = await resolveTenantBySlug(slug);
     expect(t.dbName).toBe(expectedDb);
     expect(t.safe.slug).toBe(slug);
     expect(getTenantConnection(t).name).toBe(expectedDb);
-  } finally {
-    await master.disconnectMaster();
-    process.env.MASTER_DB_NAME = 'tenantos_test_master';
-  }
+  });
 });

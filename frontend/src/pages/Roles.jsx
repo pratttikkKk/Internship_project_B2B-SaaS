@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useState } from "react";
 import DashboardLayout from "../components/DashboardLayout";
+import ConfirmDialog from "../components/ConfirmDialog";
 import { useTenantAuth } from "../context/TenantAuthContext";
-import { api } from "../services/api";
+import { api, errorText } from "../services/api";
 
 const ALL_PERMISSIONS = [
   "users.read",
@@ -33,6 +34,9 @@ function Roles() {
   const [newRoleName, setNewRoleName] = useState("");
   const [newRolePerms, setNewRolePerms] = useState(["users.read"]);
   const [submitting, setSubmitting] = useState(false);
+  const [roleToDelete, setRoleToDelete] = useState("");
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
 
   const loadRoles = useCallback(async () => {
     setLoading(true);
@@ -76,14 +80,18 @@ function Roles() {
     try {
       await api.createRole(hostInfo, token, {
         name: roleName,
-        permissions: newRolePerms,
+        permissions: newRolePerms.filter(hasPermission), // nobody can grant what they do not hold
       });
       setNewRoleName("");
       setNewRolePerms(["users.read"]);
       setStatusMsg("Role created successfully.");
       await loadRoles();
     } catch (err) {
-      setError(err.message || "Could not create role");
+      setError(
+        err.code === "DUPLICATE"
+          ? `A role named "${roleName}" already exists in this workspace.`
+          : errorText(err, "Could not create role")
+      );
     } finally {
       setSubmitting(false);
     }
@@ -106,16 +114,26 @@ function Roles() {
     }
   }
 
-  async function handleDeleteRole(roleName) {
-    if (!canManage) return;
+  function askToDeleteRole(roleName) {
     setError("");
     setStatusMsg("");
+    setDeleteError("");
+    setRoleToDelete(roleName);
+  }
+
+  async function handleDeleteRole() {
+    const roleName = roleToDelete;
+    setDeleteError("");
+    setDeleting(true);
     try {
       await api.deleteRole(hostInfo, token, roleName);
       setRoles((prev) => prev.filter((r) => r.name !== roleName));
       setStatusMsg(`Deleted role "${roleName}".`);
+      setRoleToDelete("");
     } catch (err) {
-      setError(err.message || "Could not delete role");
+      setDeleteError(errorText(err, "Could not delete role"));
+    } finally {
+      setDeleting(false);
     }
   }
 
@@ -308,7 +326,7 @@ function Roles() {
                     {canManage && !isProtected && (
                       <button
                         type="button"
-                        onClick={() => handleDeleteRole(role.name)}
+                        onClick={() => askToDeleteRole(role.name)}
                         style={{
                           border: "1px solid #fecaca",
                           background: "#fef2f2",
@@ -385,6 +403,21 @@ function Roles() {
             })}
           </div>
         </div>
+
+        {roleToDelete && (
+          <ConfirmDialog
+            title="Delete this role?"
+            confirmLabel="Delete role"
+            busyLabel="Deleting..."
+            busy={deleting}
+            error={deleteError}
+            onConfirm={handleDeleteRole}
+            onCancel={() => setRoleToDelete("")}
+          >
+            The role <strong>{roleToDelete}</strong> will be removed from <strong>{tenant?.name}</strong>. This cannot be
+            undone. A role that is still assigned to users cannot be deleted.
+          </ConfirmDialog>
+        )}
       </div>
     </DashboardLayout>
   );

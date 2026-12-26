@@ -89,9 +89,14 @@ describe('POST /api/users (administrator-created employees)', () => {
   });
 
   test('rejects unknown fields, raw hashes, tenant routing fields and invalid roles', async () => {
-    const res = await createInA(tOwnerA, { name: 'X', email: 'x@a.test', passwordHash: 'scrypt$x', tenantId: 'b', dbName: 'admin', role: 'superadmin' });
+    const res = await createInA(tOwnerA, { name: 'X', email: 'x@a.test', passwordHash: 'scrypt$x', tenantId: 'b', dbName: 'admin', role: 5 });
     expect(res.status).toBe(400);
     expect(res.body.error.details.map((d) => d.field)).toEqual(expect.arrayContaining(['passwordHash', 'tenantId', 'dbName', 'role']));
+    // Whether a role name exists is looked up in the tenant once the request is well-formed.
+    const unknownRole = await createInA(tOwnerA, { name: 'X', email: 'x@a.test', role: 'superadmin' });
+    expect(unknownRole.status).toBe(400);
+    expect(unknownRole.body.error.details.map((d) => d.field)).toEqual(['role']);
+    expect(await getUserModel(conn(A)).exists({ email: 'x@a.test' })).toBeNull();
   });
 
   test('admins cannot create owners but can create admins and members', async () => {
@@ -189,10 +194,6 @@ describe('PATCH /api/users/:id', () => {
     expect((await patch(tOwnerA, target.id, { status: 'deleted' })).status).toBe(400);
     expect((await patch(tOwnerA, target.id, { password: 'weak' })).status).toBe(400);
   });
-
-  test('members without users.update are refused', async () => {
-    expect((await patch(tMemberA, target.id, { name: 'x' })).status).toBe(403);
-  });
 });
 
 describe('DELETE /api/users/:id', () => {
@@ -206,10 +207,6 @@ describe('DELETE /api/users/:id', () => {
 
   test('admins cannot delete owners', async () => {
     expect((await del(tAdminA, ownerA._id)).status).toBe(403);
-  });
-
-  test('members without users.delete are refused', async () => {
-    expect((await del(tMemberA, adminA._id)).status).toBe(403);
   });
 
   test('deleting a user removes the record and revokes access', async () => {
@@ -229,6 +226,54 @@ describe('DELETE /api/users/:id', () => {
   });
 });
 
+// Each caller could do this if the route did not check the permission: no other rule refuses them.
+// The message is checked so that a refusal by another rule cannot pass for this one.
+describe('route permissions', () => {
+  const expectMissing = (res, permission) => expect([res.status, res.body.error]).toEqual(
+    [403, { code: 'FORBIDDEN', message: `Missing required permission: ${permission}` }]
+  );
+  let other; // a second member: members hold every permission of the member role
+  let tNoPermissions;
+
+  beforeAll(async () => {
+    other = await seed(A, 'Other Member', 'other@a.test', 'member');
+    // Every built-in role has users.read, so reading needs a role without permissions.
+    await getRoleModel(conn(A)).create([
+      { name: 'no-permissions', permissions: [] },
+      { name: 'guarded', permissions: ['users.read'] },
+    ]);
+    tNoPermissions = tokenFor(await seed(A, 'Nobody', 'nobody@a.test', 'no-permissions'), A);
+  });
+  afterAll(async () => {
+    await getUserModel(conn(A)).deleteMany({ email: { $in: ['other@a.test', 'nobody@a.test'] } });
+    await getRoleModel(conn(A)).deleteMany({ name: { $in: ['no-permissions', 'guarded'] } });
+  });
+
+  test('GET /users and GET /users/:id need users.read', async () => {
+    for (const path of ['/api/users', `/api/users/${other._id}`]) {
+      expectMissing(await call('get', path, A, tNoPermissions), 'users.read');
+      expect((await call('get', path, A, tMemberA)).status).toBe(200);
+    }
+  });
+
+  test('a member cannot update another member without users.update', async () => {
+    expectMissing(await call('patch', `/api/users/${other._id}`, A, tMemberA).send({ name: 'Changed' }), 'users.update');
+    expect((await getUserModel(conn(A)).findById(other._id)).name).toBe('Other Member');
+  });
+
+  test('a member cannot delete another member without users.delete', async () => {
+    expectMissing(await call('delete', `/api/users/${other._id}`, A, tMemberA), 'users.delete');
+    expect(await getUserModel(conn(A)).findById(other._id)).not.toBeNull();
+  });
+
+  test('admins and members cannot update a role without roles.manage', async () => {
+    for (const token of [tAdminA, tMemberA]) {
+      expectMissing(await call('patch', '/api/roles/guarded', A, token).send({ permissions: [] }), 'roles.manage');
+    }
+    expect((await getRoleModel(conn(A)).findOne({ name: 'guarded' })).permissions).toEqual(['users.read']);
+  });
+});
+
 describe('cross-tenant isolation', () => {
   test("Tenant A cannot read, update or delete Tenant B's users by id", async () => {
     const id = String(memberB._id);
@@ -240,21 +285,29 @@ describe('cross-tenant isolation', () => {
     expect(stillThere).toMatchObject({ name: 'Member B', role: 'member', status: 'active' });
   });
 
-  test("Tenant A's token is rejected on Tenant B's host for every user operation", async () => {
+  test("Tenant A's token is rejected on Tenant B's host for every session, user and role operation", async () => {
     const id = String(memberB._id);
+    await getRoleModel(conn(B)).create({ name: 'b-role', permissions: ['users.read'] });
+    const rolesOfB = async () => (await getRoleModel(conn(B)).find().sort({ name: 1 })).map((r) => r.toJSON());
+    const rolesBefore = await rolesOfB();
     const attempts = [
+      call('get', '/api/auth/me', B, tOwnerA),
       call('get', '/api/users', B, tOwnerA),
       call('get', `/api/users/${id}`, B, tOwnerA),
       call('post', '/api/users', B, tOwnerA).send({ name: 'X', email: 'x@b.test', password: PW }),
       call('patch', `/api/users/${id}`, B, tOwnerA).send({ name: 'Pwned' }),
       call('delete', `/api/users/${id}`, B, tOwnerA),
-      call('delete', '/api/roles/anything', B, tOwnerA),
+      call('get', '/api/roles', B, tOwnerA),
+      call('post', '/api/roles', B, tOwnerA).send({ name: 'intruder', permissions: ['users.read'] }),
+      call('patch', '/api/roles/b-role', B, tOwnerA).send({ permissions: [] }),
+      call('delete', '/api/roles/b-role', B, tOwnerA),
     ];
     for (const res of await Promise.all(attempts)) {
       expect(res.status).toBe(403);
       expect(res.body.error.code).toBe('TENANT_MISMATCH');
     }
     expect(await getUserModel(conn(B)).findById(id)).toMatchObject({ name: 'Member B' });
+    expect(await rolesOfB()).toEqual(rolesBefore);
   });
 
   test('tokens mixing one tenant id with another tenant slug are rejected', async () => {
@@ -333,7 +386,6 @@ describe('role safety', () => {
 
   test('roles still assigned to users cannot be deleted', async () => {
     await call('post', '/api/roles', A, tOwnerA).send({ name: 'legacy-role', permissions: ['users.read'] });
-    // Custom roles are not assignable through the API yet; simulate existing data directly.
     const users = conn(A).db.collection('users');
     const { insertedId } = await users.insertOne({ name: 'Legacy', email: 'legacy@a.test', role: 'legacy-role', status: 'active' });
     const res = await roleCall('delete', 'legacy-role');
@@ -413,11 +465,12 @@ describe('password changes end existing sessions', () => {
     expect((await me(tOwnerA)).status).toBe(200);
   });
 
-  test('changing your own password ends your own current session too', async () => {
+  test('your own password cannot be changed here, so your session goes on (see changePassword.test.js)', async () => {
     const user = await seed(A, 'Second Admin', 'admin2@a.test', 'admin');
     const token = await sessionFor('admin2@a.test', PW);
-    expect((await setPassword(user._id, NEW_PW, token)).status).toBe(200);
-    expect((await me(token)).body.error.code).toBe('TOKEN_REVOKED');
+    expect((await setPassword(user._id, NEW_PW, token)).status).toBe(403);
+    expect((await me(token)).status).toBe(200);
+    expect((await login(A, 'admin2@a.test', PW)).status).toBe(200);
   });
 
   test('clients cannot set the token version', async () => {

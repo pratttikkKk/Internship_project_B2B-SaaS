@@ -42,7 +42,12 @@ describe('JWT utility', () => {
       { sub: 'u1', tenantId: 't1', tenantSlug: 'company-a', role: 'owner' },
       { secret: 'test-secret-key-at-least-32-chars-long', expiresInSec: 60 }
     );
-    const tampered = `${token.slice(0, -2)}xx`;
+    // Change a decoded byte: the last base64url character holds spare bits, so replacing
+    // characters can leave the signature the same.
+    const [header, body, signature] = token.split('.');
+    const bytes = Buffer.from(signature, 'base64url');
+    bytes[bytes.length - 1] ^= 1;
+    const tampered = `${header}.${body}.${bytes.toString('base64url')}`;
     expect(() => verifyToken(tampered, { secret: 'test-secret-key-at-least-32-chars-long' })).toThrow('Invalid');
   });
 });

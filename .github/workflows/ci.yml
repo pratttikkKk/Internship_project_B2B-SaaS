@@ -1,4 +1,4 @@
-name: Frontend CI
+name: CI
 
 on:
   push:
@@ -39,3 +39,26 @@ jobs:
         with:
           name: frontend-dist
           path: frontend/dist
+
+  backend-tests:
+    name: Test Backend
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Install backend dependencies
+        run: npm --prefix backend ci
+
+      # The tests start their own in-memory MongoDB: no database, .env file or secret is needed.
+      - name: Run backend tests
+        run: npm --prefix backend test

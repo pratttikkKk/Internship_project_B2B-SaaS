@@ -22,7 +22,7 @@ Collaborative internship project implementing a multi-tenant B2B SaaS web applic
 
 ```text
 Internship_project_B2B-SaaS/
-├── .github/workflows/ci.yml        # GitHub Actions CI (frontend lint/build + backend unit tests)
+├── .github/workflows/ci.yml        # GitHub Actions CI (frontend lint/build + backend tests)
 ├── backend/
 │   ├── docs/                       # API, Architecture, Database, Atlas, Provisioning docs
 │   ├── scripts/
@@ -70,7 +70,7 @@ npm run setup
 `npm run setup` automatically:
 - Creates `backend/.env` from `backend/.env.example` (with `ALLOW_TENANT_PROVISIONING=true` for local dev)
 - Installs dependencies in both `backend/` and `frontend/`
-- Seeds sample tenants (`acme`, `globex`, `company-a`, `company-b`) in MongoDB if reachable
+- Seeds sample tenants (`acme`, `globex`, `company-a`, `company-b`) if a local MongoDB is reachable. With a remote `MONGO_URI` such as Atlas nothing is written; to do that on purpose, run `npm --prefix backend run db:seed -- --allow-remote`
 
 ### 2. Start Backend & Frontend Together
 ```bash
@@ -144,17 +144,40 @@ npm run dev
 
 | Command | Description |
 |---|---|
-| `npm run setup` | Creates `backend/.env`, installs backend + frontend deps (`npm ci`), and seeds MongoDB |
+| `npm run setup` | Creates `backend/.env`, installs backend + frontend deps (`npm ci`), and seeds a local MongoDB |
 | `npm run dev` | Starts Express backend (`:4000`) and Vite frontend (`:5173`) concurrently |
 | `npm run dev:backend` | Starts only the backend server in watch mode |
 | `npm run dev:frontend` | Starts only the frontend Vite server |
-| `npm test` | Runs all backend Jest unit + integration tests (7 suites, 114 tests) |
+| `npm test` | Runs all backend Jest unit + integration tests (starts its own in-memory MongoDB) |
 | `npm run test:unit` | Runs backend unit tests (no MongoDB required) |
-| `npm run test:integration` | Runs backend integration tests (requires local MongoDB) |
+| `npm run test:integration` | Runs backend integration tests (starts its own in-memory MongoDB) |
 | `npm run lint` | Runs ESLint across `frontend` |
 | `npm run build` | Builds frontend production bundle into `frontend/dist` |
 | `npm run db:check` | Checks MongoDB connectivity and lists registered tenants |
-| `npm --prefix backend run db:seed` | Seeds demo tenants (`acme`, `globex`, `company-a`, `company-b`) idempotently |
+| `npm --prefix backend run db:seed` | Seeds demo tenants (`acme`, `globex`, `company-a`, `company-b`) idempotently; refuses a non-local MongoDB |
+
+---
+
+## How the Frontend Reaches the Backend
+
+The browser calls `/api/...` on the page's own address. In development Vite forwards that to `127.0.0.1:4000` and keeps
+the hostname, so the backend reads the tenant from `acme.localhost`. No frontend settings are needed for this.
+
+| Backend setting (`backend/.env`) | What the frontend needs from it |
+| :--- | :--- |
+| `PORT=4000` | Must match the proxy target in `frontend/vite.config.js`. |
+| `ALLOW_DEV_TENANT_HEADER=true` | Needed for `http://localhost:5173/?tenant=acme`. Development only. |
+| `ALLOW_TENANT_PROVISIONING=true` | Needed for "Register New Company Workspace". When it is off, the form shows that registration is disabled. |
+| `BASE_DOMAIN` | In production, must equal `VITE_TENANT_BASE_DOMAIN` (see `frontend/.env.example`). |
+
+In production, serve the built frontend and `/api` from the same tenant hostname, and have the proxy pass the original
+`Host` header on: the backend uses nothing else to find the tenant.
+
+## Not Available Yet
+
+- **User search and filters cover one page (50 users).** `GET /api/users` accepts only `limit` and `skip`.
+- **Projects, Analytics, dashboard revenue/activity, and the notification and two-factor settings** have no backend.
+  Projects and Analytics are hidden; the others show sample data marked **DEMO DATA**. See [docs/FUTURE_ROADMAP.md](./docs/FUTURE_ROADMAP.md).
 
 ---
 
@@ -170,10 +193,11 @@ Base path `/api` (see [backend/docs/API.md](./backend/docs/API.md) for full deta
 | `PATCH` | `/api/tenant/branding` | Yes | `branding.manage` | Owner-only update of branding (primaryColor, logo, logoUrl, copy) |
 | `POST` | `/api/auth/login` | Yes | Public (rate-limited) | Issue tenant-bound JWT token |
 | `GET` | `/api/auth/me` | Yes | Bearer JWT | Validate session & return user + RBAC permissions |
+| `POST` | `/api/auth/password` | Yes | Bearer JWT (guesses rate-limited) | Change your own password; ends all other sessions |
 | `GET` | `/api/users` | Yes | `users.read` | List users in current tenant DB |
 | `POST` | `/api/users` | Yes | `users.create` | Create user in current tenant DB |
 | `GET` | `/api/users/:id` | Yes | `users.read` | Fetch single user in current tenant DB |
-| `PATCH` | `/api/users/:id` | Yes | `users.update` | Update user name, role, status, or password |
+| `PATCH` | `/api/users/:id` | Yes | `users.update` | Update user name, email, role, status, or password (not your own role, status or password) |
 | `DELETE` | `/api/users/:id` | Yes | `users.delete` | Delete user in current tenant DB |
 | `GET` | `/api/roles` | Yes | `roles.read` | List tenant roles |
 | `POST` | `/api/roles` | Yes | `roles.manage` | Create custom tenant role |

@@ -2,6 +2,7 @@
 const AppError = require('../utils/AppError');
 const { getRoleModel, ALL_PERMISSIONS, OWNER_ONLY_PERMISSIONS, BUILT_IN_ROLES } = require('../models/role.model');
 const { getUserModel } = require('../models/user.model');
+const { withRoleLock } = require('../services/ownerLock');
 
 function assertCanGrantPermissions(actorPermissions, requestedPermissions) {
   if (!Array.isArray(requestedPermissions)) {
@@ -33,6 +34,13 @@ async function findCustomRole(Role, roleName) {
   if (!role) throw new AppError(404, 'ROLE_NOT_FOUND', 'Role not found');
   if (role.isSystem) throw systemRoleError();
   return role;
+}
+
+/** Anti-escalation: nobody may change or remove a role that is more powerful than their own. */
+function assertCoversRole(req, role, action) {
+  if (role.permissions.some((p) => !req.user.permissions.includes(p))) {
+    throw new AppError(403, 'FORBIDDEN', `Cannot ${action} a role with permissions you do not possess`);
+  }
 }
 
 async function listRoles(req, res) {
@@ -70,12 +78,15 @@ async function updateRole(req, res) {
   assertCanGrantPermissions(req.user.permissions, permissions);
 
   const Role = getRoleModel(req.db);
-  const existing = await findCustomRole(Role, roleName);
-  const role = await Role.findOneAndUpdate(
-    { _id: existing._id, isSystem: { $ne: true } },
-    { $set: { permissions: [...new Set(permissions)] } },
-    { returnDocument: 'after', runValidators: true }
-  );
+  const role = await withRoleLock(req.db, async () => {
+    const existing = await findCustomRole(Role, roleName);
+    assertCoversRole(req, existing, 'modify');
+    return Role.findOneAndUpdate(
+      { _id: existing._id, isSystem: { $ne: true } },
+      { $set: { permissions: [...new Set(permissions)] } },
+      { returnDocument: 'after', runValidators: true }
+    );
+  });
   if (!role) throw new AppError(404, 'ROLE_NOT_FOUND', 'Role not found');
   res.json({ success: true, data: role });
 }
@@ -85,17 +96,14 @@ async function deleteRole(req, res) {
   assertNotBuiltIn(roleName);
 
   const Role = getRoleModel(req.db);
-  const role = await findCustomRole(Role, roleName);
-  // Same anti-escalation rule as create/update: you cannot remove a role more powerful than you.
-  const beyondActor = role.permissions.filter((p) => !req.user.permissions.includes(p));
-  if (beyondActor.length) {
-    throw new AppError(403, 'FORBIDDEN', 'Cannot delete a role with permissions you do not possess');
-  }
-  const assigned = await getUserModel(req.db).countDocuments({ role: roleName });
-  if (assigned > 0) {
-    throw new AppError(409, 'ROLE_IN_USE', 'This role is still assigned to users');
-  }
-  const result = await Role.deleteOne({ _id: role._id, isSystem: { $ne: true } });
+  const result = await withRoleLock(req.db, async () => {
+    const role = await findCustomRole(Role, roleName);
+    assertCoversRole(req, role, 'delete');
+    if (await getUserModel(req.db).exists({ role: roleName })) {
+      throw new AppError(409, 'ROLE_IN_USE', 'This role is still assigned to users');
+    }
+    return Role.deleteOne({ _id: role._id, isSystem: { $ne: true } });
+  });
   if (!result.deletedCount) throw new AppError(404, 'ROLE_NOT_FOUND', 'Role not found');
   res.json({ success: true, data: { name: roleName } });
 }

@@ -65,8 +65,10 @@ The startup log shows `[mongo] connected to mongodb+srv://<user>:****@<cluster-h
   The `X-Tenant-Slug` header is ignored in production, and tenants are resolved from the subdomain.
 
 ## Notes
-- **Tests stay local.** `npm test` uses `TEST_MONGO_URI`, which defaults to local MongoDB, so it never creates
-  test databases in Atlas.
+- **Tests stay local.** `npm test` starts its own in-memory MongoDB, so it never creates test databases in Atlas.
+- **Sample data stays local.** `npm run setup` and `npm run db:seed` refuse a `MONGO_URI` that is not local. To write the
+  sample tenants to Atlas on purpose: `npm run db:seed -- --allow-remote`. Set `SEED_DEMO_PASSWORD` first, because the
+  default demo password is public.
 - **Switching back to local:** set `MONGO_URI=mongodb://127.0.0.1:27017`.
 - **Troubleshooting:**
   - `bad auth` → wrong user name or password.
