@@ -1,7 +1,7 @@
 'use strict';
 const AppError = require('../utils/AppError');
 const { getUserModel } = require('../models/user.model');
-const { getRoleModel, getRolePermissions } = require('../models/role.model');
+const { getRoleModel, getRolePermissions, BUILT_IN_ROLES} = require('../models/role.model');
 const { withOwnerLock } = require('../services/ownerLock');
 const { hashPassword } = require('../utils/password');
 const { validateCreateUser, validateUpdateUser, validateObjectId, validatePagination } = require('../utils/validators');
@@ -15,6 +15,15 @@ async function assertCanActOnRole(req, roleName, action) {
   const rolePermissions = await getRolePermissions(getRoleModel(req.db), roleName);
   if (!rolePermissions.every((p) => req.user.permissions.includes(p))) {
     throw new AppError(403, 'FORBIDDEN', `You cannot ${action} a user with the ${roleName} role`);
+  }
+}
+
+/** A role can be assigned only if it is built-in or exists in this tenant's own roles collection. */
+async function assertRoleExists(req, roleName) {
+  if (BUILT_IN_ROLES.includes(roleName)) return;
+  const exists = await getRoleModel(req.db).exists({ name: roleName });
+  if (!exists) {
+    throw new AppError(400, 'ROLE_NOT_FOUND', `Role does not exist in this workspace: ${roleName}`);
   }
 }
 
@@ -61,6 +70,7 @@ async function listUsers(req, res) {
 async function createUser(req, res) {
   const { password, ...data } = validateCreateUser(req.body);
   const role = data.role || 'member';
+  await assertRoleExists(req, role);
   await assertCanActOnRole(req, role, 'create');
 
   const User = getUserModel(req.db);
@@ -92,7 +102,10 @@ async function updateUser(req, res) {
   }
 
   await assertCanActOnRole(req, target.role, 'modify');
-  if (roleChanges) await assertCanActOnRole(req, changes.role, 'assign');
+  if (roleChanges) {
+    await assertRoleExists(req, changes.role);
+    await assertCanActOnRole(req, changes.role, 'assign');
+  }
 
   const losesActiveOwner = target.role === 'owner' && target.status === 'active'
     && ((roleChanges && changes.role !== 'owner') || (statusChanges && changes.status !== 'active'));

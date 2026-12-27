@@ -71,10 +71,14 @@ describe('successful registration', () => {
 
   test('tenant DB has the users collection, email index and one hashed owner', async () => {
     const db = tenantDb('reg-acme');
-    expect((await db.listCollections().toArray()).map((c) => c.name)).toEqual(['users']);
+    const names = (await db.listCollections().toArray()).map((c) => c.name).sort();
+    expect(names).toEqual(['roles', 'users']); // roles: built-in roles are seeded at registration
     expect((await db.collection('users').indexes()).map((i) => i.name)).toContain('email_1');
     const users = await db.collection('users').find().toArray();
     expect(users).toHaveLength(1);
+    const roles = await db.collection('roles').find().toArray();
+    expect(roles.map((r) => r.name).sort()).toEqual(['admin', 'member', 'owner']);
+    expect(roles.every((r) => r.isSystem === true)).toBe(true);
     expect(users[0].role).toBe('owner');
     expect(users[0].passwordHash).toMatch(/^scrypt\$/);
     expect(JSON.stringify(users[0])).not.toContain('StrongPassword123!');

@@ -7,6 +7,7 @@ const { getTenantConnection } = require('../db/tenantConnectionManager');
 const { getUserModel } = require('../models/user.model');
 const { hashPassword } = require('../utils/password');
 const { tenantDbNameFor } = require('../utils/tenantNaming');
+const { getRoleModel, ensureDefaultRoles } = require('../models/role.model');
 
 /**
  * Company registration → dedicated tenant database.
@@ -37,6 +38,11 @@ const steps = {
     const User = getUserModel(conn);
     await User.createCollection().catch((err) => { if (err.code !== NAMESPACE_EXISTS) throw err; });
     await User.createIndexes();
+    // Every new workspace gets its built-in roles (owner, admin, member) as system roles.
+    const Role = getRoleModel(conn);
+    await Role.createCollection().catch((err) => { if (err.code !== NAMESPACE_EXISTS) throw err; });
+    await Role.createIndexes();
+    await ensureDefaultRoles(Role);
   },
 
   async createOwner(conn, { name, email, password }) {
