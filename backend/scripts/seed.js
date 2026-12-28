@@ -17,7 +17,7 @@ const {
 } = require('../src/db/masterConnection');
 const { getTenantConnection } = require('../src/db/tenantConnectionManager');
 const { getUserModel } = require('../src/models/user.model');
-const { getRoleModel, createMissingBuiltInRoles } = require('../src/models/role.model');
+const { getRoleModel, ensureDefaultRoles } = require('../src/models/role.model');
 const { hashPassword } = require('../src/utils/password');
 const { tenantDbNameFor } = require('../src/utils/tenantNaming');
 const { isLocalUri, redactMongoUri } = require('../src/utils/redactUri');
@@ -151,7 +151,7 @@ async function seedTenant(tenantsCol, spec, passwordHash) {
   const Role = getRoleModel(conn);
   const User = getUserModel(conn);
 
-  await createMissingBuiltInRoles(Role);
+  await ensureDefaultRoles(Role);
 
   for (const u of spec.users) {
     const exists = await User.findOne({ email: u.email });

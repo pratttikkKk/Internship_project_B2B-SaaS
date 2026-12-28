@@ -18,16 +18,26 @@ Registration adds `status: "provisioning" | "failed"` and a `provisioning` sub-d
 ## Tenant database `tenant_<slug>`, collection `users`
 ```js
 { _id, name, email /* lowercased, unique within the tenant */, status: "active"|"inactive",
-  role /* "owner", "admin", "member" (default) or a custom role of this tenant */, passwordHash? /* scrypt, never returned */,
+  role /* "owner", "admin", "member" (default) or a custom role in this tenant's roles collection */,
+  passwordHash? /* scrypt, never returned */,
   tokenVersion? /* raised on every password change and deactivation, never returned */, createdAt, updatedAt }
 ```
 Registration creates the tenant database with its `users` and `roles` collections and their unique indexes (`email`, `name`)
 before it adds the owner.
 
-Collection `roles`: `{ _id, name /* unique */, permissions: [string], isSystem, createdAt, updatedAt }`. Registration and
-seeding store the built-in roles with `isSystem: true`. A tenant without them uses the same built-in permissions.
+## Tenant database `tenant_<slug>`, collection `roles`
+```js
+{ _id, name /* lowercase, 2-50 chars, unique within the tenant */,
+  permissions: [String] /* each one from ALL_PERMISSIONS */,
+  isSystem: Boolean /* true for the built-in roles owner, admin, member */,
+  createdAt, updatedAt }
+```
+The built-in roles are created in every new workspace at registration (and by `npm run db:seed`) and are never
+overwritten. A tenant without them uses the same built-in permissions. Custom roles are created through `/api/roles` and can
+be assigned to users of the same tenant only. `branding.manage` is owner-only and can never be granted to a custom role.
 
-`workspace_locks` holds short-lived documents while an active owner is removed, a user is added to a workspace with a user
+## Tenant database `tenant_<slug>`, collection `workspace_locks`
+Holds short-lived documents while an active owner is removed, a user is added to a workspace with a user
 limit, or a custom role is assigned, changed or deleted; it is normally empty.
 
 ## Test databases

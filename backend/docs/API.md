@@ -48,6 +48,7 @@ or the `X-Tenant-Slug` header (when `ALLOW_DEV_TENANT_HEADER=true`) also work.
 | 409 | LAST_OWNER | The change would leave the workspace without an active owner |
 | 409 | USER_CHANGED / OWNER_CHANGE_IN_PROGRESS | Someone else is changing the same user or another owner; safe to retry |
 | 409 | USER_CREATION_IN_PROGRESS / ROLE_CHANGE_IN_PROGRESS | Another user or role change is being saved; safe to retry |
+| 400 | ROLE_NOT_FOUND | A user was given a role that does not exist in this workspace |
 | 400 | ROLE_RESERVED | The role name is a built-in one |
 | 403 | SYSTEM_ROLE | Built-in and system roles cannot be changed or deleted |
 | 403 | PERMISSION_NOT_GRANTABLE | `branding.manage` belongs to the owner role only |

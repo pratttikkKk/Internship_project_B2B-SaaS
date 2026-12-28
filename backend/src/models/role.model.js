@@ -73,19 +73,25 @@ async function getRolePermissions(Role, roleName) {
   return doc ? [...doc.permissions] : [...(DEFAULT_ROLE_PERMISSIONS[roleName] || [])];
 }
 
-/** Stores the built-in roles a tenant does not have yet. Roles that already exist are left as they are. */
-async function createMissingBuiltInRoles(Role) {
-  for (const name of BUILT_IN_ROLES) {
-    if (!(await Role.exists({ name }))) {
-      await Role.create({ name, permissions: DEFAULT_ROLE_PERMISSIONS[name], isSystem: true });
-    }
+/**
+ * Makes sure the built-in roles (owner, admin, member) exist in a tenant database.
+ * Idempotent and race-safe: only missing roles are inserted, existing ones are never overwritten.
+ */
+async function ensureDefaultRoles(Role) {
+  for (const [name, permissions] of Object.entries(DEFAULT_ROLE_PERMISSIONS)) {
+    await Role.updateOne(
+      { name },
+      { $setOnInsert: { permissions: [...permissions], isSystem: true } },
+      { upsert: true }
+    );
   }
+  return Object.keys(DEFAULT_ROLE_PERMISSIONS);
 }
 
 module.exports = {
   getRoleModel,
   getRolePermissions,
-  createMissingBuiltInRoles,
+  ensureDefaultRoles,
   ALL_PERMISSIONS,
   OWNER_ONLY_PERMISSIONS,
   DEFAULT_ROLE_PERMISSIONS,

@@ -89,7 +89,7 @@ describe('POST /api/users (administrator-created employees)', () => {
   });
 
   test('rejects unknown fields, raw hashes, tenant routing fields and invalid roles', async () => {
-    const res = await createInA(tOwnerA, { name: 'X', email: 'x@a.test', passwordHash: 'scrypt$x', tenantId: 'b', dbName: 'admin', role: 5 });
+    const res = await createInA(tOwnerA, { name: 'X', email: 'x@a.test', passwordHash: 'scrypt$x', tenantId: 'b', dbName: 'admin', role: 'x' });
     expect(res.status).toBe(400);
     expect(res.body.error.details.map((d) => d.field)).toEqual(expect.arrayContaining(['passwordHash', 'tenantId', 'dbName', 'role']));
     // Whether a role name exists is looked up in the tenant once the request is well-formed.

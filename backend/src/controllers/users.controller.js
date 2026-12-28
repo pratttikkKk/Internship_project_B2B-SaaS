@@ -20,12 +20,14 @@ async function assertCanActOnRole(req, roleName, action) {
   }
 }
 
-/** Refuses role names that are neither built in nor stored in this tenant. */
+/** A role can be assigned only if it is built-in or exists in this tenant's own roles collection. */
 async function assertRoleExists(req, roleName) {
-  if (BUILT_IN_ROLES.includes(roleName) || (await getRoleModel(req.db).exists({ name: roleName }))) return;
-  throw new AppError(400, 'VALIDATION_ERROR', 'Validation failed', [
-    { field: 'role', message: `role must be ${BUILT_IN_ROLES.join(', ')} or a custom role of this workspace` },
-  ]);
+  if (BUILT_IN_ROLES.includes(roleName)) return;
+  const exists = await getRoleModel(req.db).exists({ name: roleName });
+  if (!exists) {
+    const message = `Role does not exist in this workspace: ${roleName}`;
+    throw new AppError(400, 'ROLE_NOT_FOUND', message, [{ field: 'role', message }]);
+  }
 }
 
 /**

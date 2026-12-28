@@ -5,9 +5,9 @@ const AppError = require('../utils/AppError');
 const { getTenantsCollection } = require('../db/masterConnection');
 const { getTenantConnection } = require('../db/tenantConnectionManager');
 const { getUserModel } = require('../models/user.model');
-const { getRoleModel, createMissingBuiltInRoles } = require('../models/role.model');
 const { hashPassword } = require('../utils/password');
 const { tenantDbNameFor } = require('../utils/tenantNaming');
+const { getRoleModel, ensureDefaultRoles } = require('../models/role.model');
 
 /**
  * Company registration → dedicated tenant database.
@@ -44,7 +44,8 @@ const steps = {
       await Model.createCollection().catch((err) => { if (err.code !== NAMESPACE_EXISTS) throw err; });
       await Model.createIndexes();
     }
-    await createMissingBuiltInRoles(Role);
+    // Every new workspace gets its built-in roles (owner, admin, member) as system roles.
+    await ensureDefaultRoles(Role);
   },
 
   async createOwner(conn, { name, email, password }) {
