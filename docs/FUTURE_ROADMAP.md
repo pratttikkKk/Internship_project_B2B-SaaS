@@ -1,6 +1,6 @@
 # Future Roadmap
 
-What is left after the audit of 2026-12-26. Current status: [INTERNSHIP_PROGRESS.md](INTERNSHIP_PROGRESS.md).
+What is left after the audit of 2026-12-26.
 
 ## Week 3: RBAC, basics only
 
