@@ -10,6 +10,7 @@ const users = require('../controllers/users.controller');
 const companies = require('../controllers/companies.controller');
 const auth = require('../controllers/auth.controller');
 const roles = require('../controllers/roles.controller');
+const invitations = require('../controllers/invitations.controller');
 const branding = require('../controllers/branding.controller');
 
 const router = express.Router();
@@ -51,5 +52,9 @@ router.post('/roles', tenantContext, authenticate, requirePermission('roles.mana
 router.get('/roles/:name', tenantContext, authenticate, requirePermission('roles.read'), asyncHandler(roles.getRole));
 router.patch('/roles/:name', tenantContext, authenticate, requirePermission('roles.manage'), asyncHandler(roles.updateRole));
 router.delete('/roles/:name', tenantContext, authenticate, requirePermission('roles.manage'), asyncHandler(roles.deleteRole));
+
+router.get('/invitations', tenantContext, authenticate, requirePermission('users.create'), asyncHandler(invitations.listInvitations));
+router.post('/invitations', tenantContext, authenticate, requirePermission('users.create'), asyncHandler(invitations.createInvitation));
+router.delete('/invitations/:id', tenantContext, authenticate, requirePermission('users.create'), asyncHandler(invitations.revokeInvitation));
 
 module.exports = router;

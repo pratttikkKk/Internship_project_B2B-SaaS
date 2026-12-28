@@ -33,6 +33,9 @@ const GUARDED = {
   'POST /roles': 'roles.manage',
   'PATCH /roles/:name': 'roles.manage',
   'DELETE /roles/:name': 'roles.manage',
+  'GET /invitations': 'users.create',
+  'POST /invitations': 'users.create',
+  'DELETE /invitations/:id': 'users.create',
 };
 
 /** "METHOD /path" -> its handlers, in order, as registered on the real router. */

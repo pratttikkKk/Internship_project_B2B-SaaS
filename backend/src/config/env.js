@@ -47,6 +47,10 @@ const config = Object.freeze({
   rateLimitLoginMax: Number(process.env.RATE_LIMIT_LOGIN_MAX) || 10,
   rateLimitLoginIpMax: Number(process.env.RATE_LIMIT_LOGIN_IP_MAX) || 100,
   rateLimitRegisterMax: Number(process.env.RATE_LIMIT_REGISTER_MAX) || 5,
+  // Attempts to accept an invitation, per IP and window.
+  rateLimitInviteAcceptMax: Number(process.env.RATE_LIMIT_INVITE_ACCEPT_MAX) || 20,
+  // How long an invitation can be accepted.
+  invitationTtlHours: Number(process.env.INVITATION_TTL_HOURS || 72),
 });
 
 if (!Number.isInteger(config.port) || config.port <= 0 || config.port > 65535) {
@@ -57,6 +61,9 @@ if (!Number.isInteger(config.maxPoolSize) || config.maxPoolSize < 1 || config.ma
 }
 if (!Number.isInteger(config.mongoOperationTimeoutMS) || config.mongoOperationTimeoutMS < 100) {
   throw new Error(`Invalid MONGO_OPERATION_TIMEOUT_MS configuration: ${process.env.MONGO_OPERATION_TIMEOUT_MS}`);
+}
+if (!Number.isInteger(config.invitationTtlHours) || config.invitationTtlHours < 1 || config.invitationTtlHours > 720) {
+  throw new Error(`Invalid INVITATION_TTL_HOURS configuration: ${process.env.INVITATION_TTL_HOURS}`);
 }
 if (NODE_ENV === 'production' && !process.env.JEST_WORKER_ID) {
   assertProductionSecrets(process.env);

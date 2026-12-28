@@ -108,6 +108,35 @@ function validatePasswordChange(body) {
   return { currentPassword, newPassword };
 }
 
+const INVITATION_FIELDS = new Set(['email', 'role']);
+
+/** Validates POST /api/invitations. */
+function validateInvitation(body) {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    throw new AppError(400, 'VALIDATION_ERROR', 'Request body must be a JSON object');
+  }
+  const errors = Object.keys(body).filter((k) => !INVITATION_FIELDS.has(k))
+    .map((k) => ({ field: k, message: 'Field is not allowed' }));
+
+  const { email, role } = body;
+  if (typeof email !== 'string' || !EMAIL_RE.test(email.trim()) || email.length > 254) {
+    errors.push({ field: 'email', message: 'A valid email is required' });
+  }
+  if (role !== undefined && !isRoleName(normalizeRole(role))) {
+    errors.push({ field: 'role', message: 'role must be a role name of 2-50 characters' });
+  }
+  if (errors.length) throw new AppError(400, 'VALIDATION_ERROR', 'Validation failed', errors);
+  return { email: email.trim().toLowerCase(), role: role === undefined ? 'member' : normalizeRole(role) };
+}
+
+/** Invitation ids are SHA-256 hashes (see models/invitation.model.js). */
+function validateInvitationId(id) {
+  if (typeof id !== 'string' || !/^[0-9a-f]{64}$/.test(id)) {
+    throw new AppError(400, 'INVALID_ID', 'Invalid invitation id');
+  }
+  return id;
+}
+
 function validateObjectId(id) {
   if (!mongoose.isValidObjectId(id) || String(new mongoose.Types.ObjectId(id)) !== id) {
     throw new AppError(400, 'INVALID_ID', 'Invalid user id');
@@ -270,6 +299,8 @@ module.exports = {
   validateCreateUser,
   validateUpdateUser,
   validatePasswordChange,
+  validateInvitation,
+  validateInvitationId,
   validateObjectId,
   validatePagination,
   validateCompanyRegistration,
