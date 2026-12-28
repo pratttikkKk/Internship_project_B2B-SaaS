@@ -12,6 +12,7 @@ const { getMasterConnection } = require('../src/db/masterConnection');
 const { getTenantConnection } = require('../src/db/tenantConnectionManager');
 const { getUserModel } = require('../src/models/user.model');
 const { getRoleModel } = require('../src/models/role.model');
+const { getInvitationModel } = require('../src/models/invitation.model');
 const { signToken } = require('../src/utils/jwt');
 const { setupTestDatabases, teardownTestDatabases } = require('./helpers');
 
@@ -68,19 +69,35 @@ describe('deleting a role that is offered in an invitation', () => {
     expect(await deleteRole('offered')).toEqual([200, undefined]);
   });
 
-  test('at the same moment as an invitation never leaves an open invitation for a missing role', async () => {
-    const seen = new Set();
-    // Inviting takes more steps before it saves, so the delete starts a little later each round.
-    for (let i = 0; i < 16; i += 1) {
-      await createRole(`brief${i}`);
-      const [invited, deleted] = await Promise.all([
-        invite(`brief${i}@a.test`, `brief${i}`),
-        new Promise((resolve) => { setTimeout(resolve, i); }).then(() => call('delete', `/roles/brief${i}`)),
-      ]);
-      expect([[201, 409], [400, 200]]).toContainEqual([invited.status, deleted.status]);
-      seen.add(invited.status);
-    }
-    expect([...seen].sort()).toEqual([201, 400]);
+  /** Starts `other` just before `Model[method]` really runs, and gives it time to get in between. */
+  const interrupt = (Model, method, other) => {
+    const original = Model[method];
+    let reply;
+    const spy = jest.spyOn(Model, method).mockImplementationOnce(async (...args) => {
+      reply = other().then((res) => res);
+      await new Promise((resolve) => { setTimeout(resolve, 200); });
+      return original.apply(Model, args);
+    });
+    return async () => {
+      expect(spy).toHaveBeenCalledTimes(1);
+      spy.mockRestore();
+      const res = await reply;
+      return [res.status, res.body.error?.code];
+    };
+  };
+
+  test('while the invitation is being saved: the delete waits and is refused', async () => {
+    await createRole('brief');
+    const deleted = interrupt(getInvitationModel(conn(A)), 'findOneAndUpdate', () => call('delete', '/roles/brief'));
+    expect((await invite('first@a.test', 'brief')).status).toBe(201);
+    expect(await deleted()).toEqual([409, 'ROLE_IN_USE']);
+  });
+
+  test('while someone is being invited to it: the invitation waits and is refused', async () => {
+    await createRole('brief2');
+    const invited = interrupt(getRoleModel(conn(A)), 'deleteOne', () => invite('second@a.test', 'brief2'));
+    expect(await deleteRole('brief2')).toEqual([200, undefined]);
+    expect(await invited()).toEqual([400, 'ROLE_NOT_FOUND']);
   });
 });
 

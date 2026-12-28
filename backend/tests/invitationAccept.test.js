@@ -17,6 +17,8 @@ const { getMasterConnection } = require('../src/db/masterConnection');
 const { getTenantConnection } = require('../src/db/tenantConnectionManager');
 const { getUserModel } = require('../src/models/user.model');
 const { getRoleModel, DEFAULT_ROLE_PERMISSIONS } = require('../src/models/role.model');
+const { getInvitationModel } = require('../src/models/invitation.model');
+const { withRoleLock, withUserLimitLock, LOCK_COLLECTION } = require('../src/services/ownerLock');
 const { hashPassword } = require('../src/utils/password');
 const { signToken } = require('../src/utils/jwt');
 const { setupTestDatabases, teardownTestDatabases } = require('./helpers');
@@ -171,6 +173,64 @@ describe('tokens that do not work', () => {
   });
 });
 
+describe('changes between checking the token and using it', () => {
+  const past = () => new Date(Date.now() - 1);
+  test.each([
+    ['revoked', () => stored().deleteMany({})],
+    ['expired', () => stored().updateMany({}, { $set: { expiresAt: past() } })],
+    ['replaced by a newer one', () => stored().updateMany({}, { $set: { tokenHash: sha256('newer') } })],
+    ['given another role', () => stored().updateMany({}, { $set: { role: 'owner' } })],
+  ])('an invitation that was %s in the last moment creates nobody', async (_name, change) => {
+    const token = await invite('new@a.test');
+    const Invitation = getInvitationModel(conn(A));
+    const original = Invitation.findOneAndDelete;
+    const spy = jest.spyOn(Invitation, 'findOneAndDelete').mockImplementationOnce((...args) => ({
+      select: (fields) => ({
+        lean: async () => {
+          await change();
+          return original.apply(Invitation, args).select(fields).lean();
+        },
+      }),
+    }));
+    const res = await accept(token);
+    expect(spy).toHaveBeenCalledTimes(1);
+    spy.mockRestore();
+    expect(outcome(res)).toEqual([404, 'INVITATION_NOT_FOUND']);
+    expect(await User().exists({ email: 'new@a.test' })).toBeNull();
+  });
+});
+
+describe('an account with the invited email', () => {
+  let person;
+  let token;
+  beforeEach(async () => {
+    token = await invite('new@a.test', 'admin');
+    await invite('someone.else@a.test');
+    person = await User().create({ name: 'Added directly', email: 'new@a.test', role: 'member' });
+  });
+  const ended = async () => {
+    expect(outcome(await accept(token))).toEqual([404, 'INVITATION_NOT_FOUND']);
+    expect(await User().exists({ email: 'new@a.test' })).toBeNull();
+    expect((await stored().find().toArray()).map((i) => i.email)).toEqual(['someone.else@a.test']);
+  };
+
+  test('takes the old invitation with it when it is deleted', async () => {
+    expect((await call('delete', `/api/users/${person._id}`, session)).status).toBe(200);
+    await ended();
+  });
+
+  test('takes the old invitation with it when its email changes', async () => {
+    const res = await call('patch', `/api/users/${person._id}`, session).send({ email: 'moved@a.test' });
+    expect(res.status).toBe(200);
+    await ended();
+  });
+
+  test('keeps the invitation when only other fields change', async () => {
+    await call('patch', `/api/users/${person._id}`, session).send({ name: 'Renamed', email: 'new@a.test' });
+    expect(await stored().countDocuments()).toBe(2);
+  });
+});
+
 describe('the inviter is checked again', () => {
   const refused = async (token) => {
     expect(outcome(await accept(token))).toEqual([410, 'INVITATION_INVALID']);
@@ -185,6 +245,40 @@ describe('the inviter is checked again', () => {
     const token = await invite('new@a.test');
     await change();
     await refused(token);
+  });
+
+  /** Accepts while `withLock` is held, and runs `meanwhile` once the request is waiting for it. */
+  const acceptWhileLocked = async (withLock, token, meanwhile) => {
+    const loadsInviter = jest.spyOn(User(), 'findById');
+    let reply;
+    await withLock(conn(A), async () => {
+      reply = accept(token).then((res) => res);
+      while (!loadsInviter.mock.calls.length) await new Promise((resolve) => { setTimeout(resolve, 5); });
+      await new Promise((resolve) => { setTimeout(resolve, 150); });
+      await meanwhile();
+    });
+    loadsInviter.mockRestore();
+    return outcome(await reply);
+  };
+
+  test.each([
+    ['deleted', () => User().deleteOne({ _id: inviter._id })],
+    ['deactivated', () => User().updateOne({ _id: inviter._id }, { $set: { status: 'inactive' } })],
+    ['demoted', () => User().updateOne({ _id: inviter._id }, { $set: { role: 'member' } })],
+  ])('refused when the inviter is %s while the request waits for another one', async (_name, change) => {
+    const token = await invite('new@a.test', 'admin');
+    expect(await acceptWhileLocked(withUserLimitLock, token, change)).toEqual([410, 'INVITATION_INVALID']);
+    expect(await User().exists({ email: 'new@a.test' })).toBeNull();
+  });
+
+  test('a custom role waits for role changes, without blocking new users meanwhile', async () => {
+    await Role().create({ name: 'helper', permissions: ['users.read'] });
+    const token = await invite('new@a.test', 'helper');
+    const reply = await acceptWhileLocked(withRoleLock, token, async () => {
+      expect(await conn(A).db.collection(LOCK_COLLECTION).distinct('_id')).toEqual(['role-assignments']);
+      expect(await User().exists({ email: 'new@a.test' })).toBeNull();
+    });
+    expect(reply).toEqual([201, undefined]);
   });
 
   test('refused when the inviter may still create users, but no longer give this role', async () => {

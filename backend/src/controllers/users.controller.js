@@ -1,6 +1,7 @@
 'use strict';
 const AppError = require('../utils/AppError');
 const { getUserModel } = require('../models/user.model');
+const { getInvitationModel, invitationIdFor } = require('../models/invitation.model');
 const { withOwnerLock } = require('../services/ownerLock');
 const {
   assertCanActOnRole, assertCanGiveRole, givingRole, assertBelowUserLimit, createWithinLimit,
@@ -10,6 +11,12 @@ const { validateCreateUser, validateUpdateUser, validateObjectId, validatePagina
 
 /** What the role rules need to know about the signed-in user. */
 const actingUser = (req) => ({ db: req.db, actor: req.user });
+
+/**
+ * Someone can be invited and then added directly. That invitation cannot be accepted while the
+ * account exists, but would work again once the email is free, so it goes first.
+ */
+const endInvitation = (db, email) => getInvitationModel(db).deleteOne({ _id: invitationIdFor(email) });
 
 /** Refuses to remove the last active owner. Only reliable inside withOwnerLock. */
 async function assertAnotherActiveOwner(User, targetId) {
@@ -101,7 +108,10 @@ async function updateUser(req, res) {
   // tokens dead if the user is activated again later.
   if (password !== undefined || (statusChanges && changes.status === 'inactive')) update.$inc = { tokenVersion: 1 };
 
-  const write = () => User.findOneAndUpdate(unchanged(target), update, { returnDocument: 'after', runValidators: true });
+  const write = async () => {
+    if (changes.email !== undefined && changes.email !== target.email) await endInvitation(req.db, target.email);
+    return User.findOneAndUpdate(unchanged(target), update, { returnDocument: 'after', runValidators: true });
+  };
   const save = () => (losesActiveOwner
     ? withOwnerLock(req.db, async () => {
       await assertAnotherActiveOwner(User, target._id);
@@ -121,7 +131,10 @@ async function deleteUser(req, res) {
   }
   await assertCanActOnRole(actingUser(req), target.role, 'delete');
 
-  const remove = () => User.deleteOne(unchanged(target));
+  const remove = async () => {
+    await endInvitation(req.db, target.email);
+    return User.deleteOne(unchanged(target));
+  };
   const { deletedCount } = target.role === 'owner' && target.status === 'active'
     ? await withOwnerLock(req.db, async () => {
       await assertAnotherActiveOwner(User, target._id);

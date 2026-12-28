@@ -117,7 +117,13 @@ async function acceptInvitation(req, res) {
   if (!actor) throw noLongerValid();
 
   const { _id, role } = invitation;
-  const claimAndCreate = () => claimAndCreateUser(req.db, { _id, tokenHash, role }, { name, passwordHash });
+  const claimAndCreate = async () => {
+    // Waiting for the locks can take seconds, in which the inviter may have been removed or demoted.
+    const current = await loadInviter(req.db, invitation.invitedBy);
+    if (!current) throw noLongerValid();
+    await assertCanActOnRole({ db: req.db, actor: current }, role, 'invite');
+    return claimAndCreateUser(req.db, { _id, tokenHash, role }, { name, passwordHash });
+  };
   let user;
   try {
     user = await givingRole({ db: req.db, actor }, role, 'invite', () => createWithinLimit(userLimit(req), claimAndCreate));
