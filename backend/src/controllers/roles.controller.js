@@ -3,6 +3,7 @@ const AppError = require('../utils/AppError');
 const { getRoleModel, ALL_PERMISSIONS, OWNER_ONLY_PERMISSIONS, BUILT_IN_ROLES } = require('../models/role.model');
 const { getUserModel } = require('../models/user.model');
 const { withRoleLock } = require('../services/ownerLock');
+const { hasPermission, hasAllPermissions } = require('../services/permissionEngine');
 
 function assertCanGrantPermissions(actorPermissions, requestedPermissions) {
   if (!Array.isArray(requestedPermissions)) {
@@ -16,7 +17,7 @@ function assertCanGrantPermissions(actorPermissions, requestedPermissions) {
     if (OWNER_ONLY_PERMISSIONS.includes(perm)) {
       throw new AppError(403, 'PERMISSION_NOT_GRANTABLE', `Permission is reserved for the owner role: ${perm}`);
     }
-    if (!actorPermissions.includes(perm)) {
+    if (!hasPermission(actorPermissions, perm)) {
       throw new AppError(403, 'FORBIDDEN', `Cannot grant permission you do not possess: ${perm}`);
     }
   }
@@ -38,7 +39,7 @@ async function findCustomRole(Role, roleName) {
 
 /** Anti-escalation: nobody may change or remove a role that is more powerful than their own. */
 function assertCoversRole(req, role, action) {
-  if (role.permissions.some((p) => !req.user.permissions.includes(p))) {
+  if (!hasAllPermissions(req.user.permissions, role.permissions)) {
     throw new AppError(403, 'FORBIDDEN', `Cannot ${action} a role with permissions you do not possess`);
   }
 }
