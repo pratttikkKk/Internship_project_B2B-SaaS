@@ -34,6 +34,7 @@ function Roles() {
   const [newRoleName, setNewRoleName] = useState("");
   const [newRolePerms, setNewRolePerms] = useState(["users.read"]);
   const [submitting, setSubmitting] = useState(false);
+  const [savingRole, setSavingRole] = useState("");
   const [roleToDelete, setRoleToDelete] = useState("");
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState("");
@@ -99,6 +100,9 @@ function Roles() {
 
   async function handleToggleExistingPerm(role, perm) {
     if (!canManage || role.name === user?.role || isProtectedRole(role) || OWNER_ONLY_PERMISSIONS.includes(perm)) return;
+    // Each save sends the whole list, so a second one before the reply would undo the first.
+    if (savingRole) return;
+    setSavingRole(role.name);
     setError("");
     setStatusMsg("");
     const updated = role.permissions.includes(perm)
@@ -111,6 +115,8 @@ function Roles() {
       setStatusMsg(`Updated permissions for "${role.name}".`);
     } catch (err) {
       setError(err.message || "Could not update role permissions");
+    } finally {
+      setSavingRole("");
     }
   }
 
@@ -348,7 +354,10 @@ function Roles() {
                     </p>
                   )}
 
-                  <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                  <div
+                    aria-busy={savingRole === role.name}
+                    style={{ display: "flex", gap: "8px", flexWrap: "wrap", opacity: savingRole === role.name ? 0.6 : 1 }}
+                  >
                     {ALL_PERMISSIONS.map((perm) => {
                       const granted = role.permissions.includes(perm);
                       if (isProtected) {
@@ -389,7 +398,7 @@ function Roles() {
                             ? "color-mix(in srgb, var(--tenant-primary) 12%, white)"
                             : "#ffffff",
                             color: granted ? "var(--tenant-primary)" : "#6b6682",
-                            cursor: editable ? "pointer" : "default",
+                            cursor: !editable ? "default" : savingRole ? "wait" : "pointer",
                           }}
                         >
                           {granted ? "✓ " : ""}

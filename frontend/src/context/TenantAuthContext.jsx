@@ -28,23 +28,11 @@ function normalizeTenant(raw) {
 
   const branding = raw.branding || {};
 
-  const tenantLogos = {
-    acme: "/logos/acme.svg",
-    globex: "/logos/globex.svg",
-    "company-a": "/logos/company-a.svg",
-    "company-b": "/logos/company-b.svg",
-  };
-
   return {
     ...raw,
     primaryColor: branding.primaryColor || "#6338d6",
     logo: branding.logo || raw.name,
-    logoUrl:
-      branding.logoUrl !== undefined
-        ? branding.logoUrl
-        : Object.keys(branding).length === 0
-          ? tenantLogos[raw.slug] || null
-          : null,
+    logoUrl: branding.logoUrl || null,
     welcomeMessage: branding.welcomeMessage || `Welcome to ${raw.name}`,
     description: branding.description || "Sign in to access your workspace",
   };
@@ -209,11 +197,11 @@ export function TenantAuthProvider({ children }) {
       }
       const loginRes = await api.login(hostInfo, { email, password });
       const issuedToken = loginRes.data.token;
+      // Verify JWT and fetch resolved RBAC permissions via GET /api/auth/me. The token is kept only
+      // after that worked: a login that shows an error must not leave a session behind.
+      const meRes = await api.getMe(hostInfo, issuedToken);
       writeStoredToken(tenant.slug, issuedToken, remember);
       setToken(issuedToken);
-
-      // Verify JWT and fetch resolved RBAC permissions via GET /api/auth/me
-      const meRes = await api.getMe(hostInfo, issuedToken);
       setUser(meRes.data);
       setSessionNotice("");
       return meRes.data;
@@ -243,6 +231,13 @@ export function TenantAuthProvider({ children }) {
     setUser(res.data);
   }, [hostInfo, token]);
 
+  /** Reloads tenant and user behind the current page. If that fails, everything stays as it was. */
+  const refreshTenant = useCallback(async () => {
+    const [tenantRes, meRes] = await Promise.all([api.getTenant(hostInfo), api.getMe(hostInfo, token)]);
+    setTenant(normalizeTenant(tenantRes.data));
+    setUser(meRes.data);
+  }, [hostInfo, token]);
+
   /** Shows branding the backend has just saved, without reloading the tenant or the page. */
   const applyBranding = useCallback((branding) => {
     setTenant((prev) => (prev ? normalizeTenant({ ...prev, branding }) : prev));
@@ -268,7 +263,7 @@ export function TenantAuthProvider({ children }) {
       logout,
       hasPermission,
       changePassword,
-      refreshTenant: loadTenantAndSession,
+      refreshTenant,
       refreshUser,
       applyBranding,
     }),
@@ -285,7 +280,7 @@ export function TenantAuthProvider({ children }) {
       logout,
       hasPermission,
       changePassword,
-      loadTenantAndSession,
+      refreshTenant,
       refreshUser,
       applyBranding,
     ]

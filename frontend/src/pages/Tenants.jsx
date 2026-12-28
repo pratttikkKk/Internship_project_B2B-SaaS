@@ -23,6 +23,9 @@ function Tenants() {
   const [error, setError] = useState("");
   const [createdWorkspace, setCreatedWorkspace] = useState(null);
 
+  const [refreshing, setRefreshing] = useState(false);
+  const [refreshError, setRefreshError] = useState("");
+
   // White-label branding state (PATCH /api/tenant/branding)
   // Holds only the fields the user has edited; everything else shows what is stored.
   const [brandingDraft, setBrandingDraft] = useState({});
@@ -62,6 +65,18 @@ function Tenants() {
       active = false;
     };
   }, [hostInfo, token, hasPermission]);
+
+  async function handleRefresh() {
+    setRefreshError("");
+    setRefreshing(true);
+    try {
+      await refreshTenant();
+    } catch (err) {
+      setRefreshError(errorText(err, "Could not refresh the workspace"));
+    } finally {
+      setRefreshing(false);
+    }
+  }
 
   async function handleSaveBranding(e) {
     e.preventDefault();
@@ -138,7 +153,8 @@ function Tenants() {
           <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
             <button
               type="button"
-              onClick={refreshTenant}
+              onClick={handleRefresh}
+              disabled={refreshing}
               style={{
                 background: "color-mix(in srgb, var(--tenant-primary) 12%, white)",
                 color: "var(--tenant-primary)",
@@ -149,7 +165,7 @@ function Tenants() {
                 cursor: "pointer",
               }}
             >
-              ↻ Refresh
+              {refreshing ? "Refreshing..." : "↻ Refresh"}
             </button>
             <button
               type="button"
@@ -171,6 +187,23 @@ function Tenants() {
             </button>
           </div>
         </div>
+
+        {refreshError && (
+          <div
+            role="alert"
+            style={{
+              background: "#fef2f2",
+              border: "1px solid #fca5a5",
+              color: "#991b1b",
+              padding: "10px 14px",
+              borderRadius: "8px",
+              marginBottom: "22px",
+              fontSize: "13px",
+            }}
+          >
+            {refreshError}
+          </div>
+        )}
 
         {createdWorkspace && (
           <div

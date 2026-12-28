@@ -4,6 +4,7 @@ import ChangePasswordForm from "../components/ChangePasswordForm";
 import { useTenantAuth } from "../context/TenantAuthContext";
 import { api } from "../services/api";
 import { DemoNotice } from "../components/DemoData";
+import { savedTheme, saveTheme } from "../services/theme";
 
 function Settings() {
   const { tenant, user } = useTenantAuth();
@@ -40,34 +41,10 @@ function Settings() {
     weeklyReports: false,
   });
 
-  const [appearance, setAppearance] = useState(
-  localStorage.getItem("tenantos-theme") || "Light"
-);
+  const [appearance, setAppearance] = useState(savedTheme);
 
-useEffect(() => {
-  localStorage.setItem("tenantos-theme", appearance);
+  useEffect(() => saveTheme(appearance), [appearance]);
 
-  const applyTheme = (theme) => {
-    const selectedTheme =
-      theme === "System"
-        ? (window.matchMedia("(prefers-color-scheme: dark)").matches
-            ? "dark"
-            : "light")
-        : theme.toLowerCase();
-
-    document.documentElement.setAttribute("data-theme", selectedTheme);
-  };
-
-  applyTheme(appearance);
-
-  if (appearance === "System") {
-    const media = window.matchMedia("(prefers-color-scheme: dark)");
-    const handleChange = () => applyTheme("System");
-
-    media.addEventListener("change", handleChange);
-    return () => media.removeEventListener("change", handleChange);
-  }
-}, [appearance]);
   const [twoFactor, setTwoFactor] = useState(false);
 
   const tabs = [
