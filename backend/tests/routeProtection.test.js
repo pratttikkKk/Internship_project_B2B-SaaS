@@ -18,7 +18,7 @@ const { setupTestDatabases, teardownTestDatabases } = require('./helpers');
 const A = 'test-company-a';
 const B = 'test-company-b';
 
-const PUBLIC = ['GET /health', 'POST /companies/register', 'GET /tenant', 'POST /auth/login'];
+const PUBLIC = ['GET /health', 'POST /companies/register', 'GET /tenant', 'POST /auth/login', 'POST /invitations/accept'];
 const SIGNED_IN = ['GET /auth/me', 'POST /auth/password'];
 const GUARDED = {
   'PATCH /tenant/branding': 'branding.manage',
@@ -53,6 +53,12 @@ describe('structure', () => {
 
   test('the router has only routes: middleware or a nested router would not be checked here', () => {
     expect(router.stack.filter((layer) => !layer.route)).toEqual([]);
+  });
+
+  test('accepting an invitation is public, but resolves the tenant and is rate-limited', () => {
+    const [first, second] = routes.get('POST /invitations/accept');
+    expect(first).toBe(tenantContext);
+    expect(second.name).toBe('rateLimiter');
   });
 
   test.each(SIGNED_IN)('%s resolves the tenant, then the session', (route) => {

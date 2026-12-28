@@ -129,6 +129,29 @@ function validateInvitation(body) {
   return { email: email.trim().toLowerCase(), role: role === undefined ? 'member' : normalizeRole(role) };
 }
 
+const ACCEPTANCE_FIELDS = new Set(['token', 'name', 'password']);
+
+/** Validates POST /api/invitations/accept. Email and role come from the invitation, never from here. */
+function validateInvitationAcceptance(body) {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    throw new AppError(400, 'VALIDATION_ERROR', 'Request body must be a JSON object');
+  }
+  const errors = Object.keys(body).filter((k) => !ACCEPTANCE_FIELDS.has(k))
+    .map((k) => ({ field: k, message: 'Field is not allowed' }));
+
+  const { token, name, password } = body;
+  if (typeof token !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(token)) {
+    errors.push({ field: 'token', message: 'A valid invitation token is required' });
+  }
+  if (typeof name !== 'string' || !name.trim() || name.trim().length > 100) {
+    errors.push({ field: 'name', message: 'name must be 1-100 characters' });
+  }
+  const pwProblem = passwordProblem(password);
+  if (pwProblem) errors.push({ field: 'password', message: pwProblem });
+  if (errors.length) throw new AppError(400, 'VALIDATION_ERROR', 'Validation failed', errors);
+  return { token, name: name.trim(), password };
+}
+
 /** Invitation ids are SHA-256 hashes (see models/invitation.model.js). */
 function validateInvitationId(id) {
   if (typeof id !== 'string' || !/^[0-9a-f]{64}$/.test(id)) {
@@ -300,6 +323,7 @@ module.exports = {
   validateUpdateUser,
   validatePasswordChange,
   validateInvitation,
+  validateInvitationAcceptance,
   validateInvitationId,
   validateObjectId,
   validatePagination,

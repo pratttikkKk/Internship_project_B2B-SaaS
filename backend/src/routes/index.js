@@ -21,6 +21,12 @@ const registerLimiter = createRateLimiter({
   keyPrefix: 'register',
 });
 
+const inviteAcceptLimiter = createRateLimiter({
+  windowMs: config.rateLimitWindowMs,
+  max: config.rateLimitInviteAcceptMax,
+  keyPrefix: 'invite-accept',
+});
+
 // Public, tenant-agnostic.
 router.get('/health', asyncHandler(async (req, res) => {
   const db = (await isDatabaseResponsive()) ? 'connected' : 'disconnected';
@@ -56,5 +62,7 @@ router.delete('/roles/:name', tenantContext, authenticate, requirePermission('ro
 router.get('/invitations', tenantContext, authenticate, requirePermission('users.create'), asyncHandler(invitations.listInvitations));
 router.post('/invitations', tenantContext, authenticate, requirePermission('users.create'), asyncHandler(invitations.createInvitation));
 router.delete('/invitations/:id', tenantContext, authenticate, requirePermission('users.create'), asyncHandler(invitations.revokeInvitation));
+// Public: the invited person has no account yet. The token in the body is what authorises them.
+router.post('/invitations/accept', tenantContext, inviteAcceptLimiter, asyncHandler(invitations.acceptInvitation));
 
 module.exports = router;
