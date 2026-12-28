@@ -4,6 +4,7 @@ const {
   getRoleModel, ALL_PERMISSIONS, PERMISSION_DESCRIPTIONS, OWNER_ONLY_PERMISSIONS, DEFAULT_ROLE_PERMISSIONS, BUILT_IN_ROLES,
 } = require('../models/role.model');
 const { getUserModel } = require('../models/user.model');
+const { getInvitationModel } = require('../models/invitation.model');
 const { withRoleLock } = require('../services/ownerLock');
 const { hasPermission, hasAllPermissions } = require('../services/permissionEngine');
 
@@ -121,6 +122,10 @@ async function deleteRole(req, res) {
     assertCoversRole(req, role, 'delete');
     if (await getUserModel(req.db).exists({ role: roleName })) {
       throw new AppError(409, 'ROLE_IN_USE', 'This role is still assigned to users');
+    }
+    // Inviting someone to a custom role takes the same lock, so none can appear after this check.
+    if (await getInvitationModel(req.db).exists({ role: roleName, expiresAt: { $gt: new Date() } })) {
+      throw new AppError(409, 'ROLE_IN_USE', 'This role is still offered in an open invitation');
     }
     return Role.deleteOne({ _id: role._id, isSystem: { $ne: true } });
   });
