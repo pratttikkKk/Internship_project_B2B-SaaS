@@ -199,14 +199,20 @@ Base path `/api` (see [backend/docs/API.md](./backend/docs/API.md) for full deta
 | `GET` | `/api/users/:id` | Yes | `users.read` | Fetch single user in current tenant DB |
 | `PATCH` | `/api/users/:id` | Yes | `users.update` | Update user name, email, role, status, or password (not your own role, status or password) |
 | `DELETE` | `/api/users/:id` | Yes | `users.delete` | Delete user in current tenant DB |
+| `GET` | `/api/permissions` | Yes | `roles.read` | List every permission with a description |
 | `GET` | `/api/roles` | Yes | `roles.read` | List tenant roles |
+| `GET` | `/api/roles/:name` | Yes | `roles.read` | Fetch single role |
 | `POST` | `/api/roles` | Yes | `roles.manage` | Create custom tenant role |
 | `PATCH` | `/api/roles/:name` | Yes | `roles.manage` | Update custom role permissions |
 | `DELETE` | `/api/roles/:name` | Yes | `roles.manage` | Delete unused custom role |
+| `POST` | `/api/invitations` | Yes | `users.create` | Invite an email address with a role; returns the token once |
+| `GET` | `/api/invitations` | Yes | `users.create` | List invitations |
+| `DELETE` | `/api/invitations/:id` | Yes | `users.create` | Revoke an invitation |
+| `POST` | `/api/invitations/accept` | Yes | Public (rate-limited) | Create your account from an invitation token |
 
 
 ## Documentation
 
 - [Database Connection Manager](backend/docs/db-connection-manager.md): shared connection pool, tenant cache, tenant isolation
-- [RBAC: roles and permissions](backend/docs/rbac.md): permissions, default and custom roles, safety rules
-- [Database structure](backend/docs/DATABASE.md): master registry, users and roles collections
+- [RBAC: roles and permissions](backend/docs/rbac.md): permissions, default and custom roles, invitations, safety rules
+- [Database structure](backend/docs/DATABASE.md): master registry, users, roles and invitations collections

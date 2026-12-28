@@ -9,7 +9,7 @@ The permissions engine, route guards, custom roles and Role Management UI alread
 | Order | Task | Done when |
 |---|---|---|
 | 1 | Built-in **Manager** and **Viewer** roles | Both can be assigned in every tenant, their permissions are enforced, and their names are reserved |
-| 2 | **Invite users** | An admin invites an email address with a role, and the person sets their own password through a link that expires and works once |
+| 2 | **Invite users**: the API is done; sending the email and the acceptance page are left | An admin invites an email address with a role, and the person sets their own password through a link that expires and works once |
 | 3 | **Feature flags** per tenant | An admin can switch a feature on or off, and the backend enforces it |
 
 Decide first:

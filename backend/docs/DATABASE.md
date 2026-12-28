@@ -36,9 +36,20 @@ The built-in roles are created in every new workspace at registration (and by `n
 overwritten. A tenant without them uses the same built-in permissions. Custom roles are created through `/api/roles` and can
 be assigned to users of the same tenant only. `branding.manage` is owner-only and can never be granted to a custom role.
 
+## Tenant database `tenant_<slug>`, collection `invitations`
+```js
+{ _id /* SHA-256 of the lowercased email, so an email has at most one invitation */,
+  email /* lowercased */, role /* the role the new user gets */,
+  tokenHash /* SHA-256 of the token, never returned; the token itself is not stored */,
+  invitedBy /* user id, checked again when the invitation is accepted */,
+  expiresAt, createdAt, updatedAt }
+```
+A document exists only while the invitation waits: accepting or revoking deletes it. An expired one stays until it is
+revoked or the email is invited again. The collection appears with the first invitation and needs no migration.
+
 ## Tenant database `tenant_<slug>`, collection `workspace_locks`
 Holds short-lived documents while an active owner is removed, a user is added to a workspace with a user
-limit, or a custom role is assigned, changed or deleted; it is normally empty.
+limit, or a custom role is assigned, offered in an invitation, changed or deleted; it is normally empty.
 
 ## Test databases
 `npm test` creates and drops its databases on an in-memory MongoDB that it starts itself.

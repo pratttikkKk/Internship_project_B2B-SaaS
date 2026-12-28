@@ -1,6 +1,6 @@
 # Internship Progress
 
-Audit date: 2026-12-26, test results updated 2026-12-28 after merging `feature/Love`. Branch `feature/Avinesh`.
+Audit date: 2026-12-26. Week 3 invitations and the test results updated 2026-12-28 on branch `feature/rbac-user-apis`.
 
 - [Completed Week 1](#week-1-multi-tenant-architecture) and [completed Week 2](#week-2-data-isolation-and-branding-api) requirements
 - [Supporting security and reliability improvements](#supporting-improvements)
@@ -22,14 +22,14 @@ Audit date: 2026-12-26, test results updated 2026-12-28 after merging `feature/L
 | Week 1: multi-tenant architecture | 6 of 6 completed |
 | Week 2: data isolation and Branding API | 4 of 4 completed |
 | Mid-Project Review | Both checks pass |
-| Week 3: RBAC | 5 of 8 done ahead of schedule, 1 partial, 2 not implemented |
+| Week 3: RBAC | 5 of 8 done ahead of schedule, 2 partial, 1 not implemented |
 | Week 4: billing and refinement | 1 of 5 done ahead of schedule, 1 partial, 3 not implemented |
 
 ## How this was verified
 
 | Check | Result |
 |---|---|
-| Full backend suite, current code | 479 passed, 0 failed, 2 skipped |
+| Full backend suite, current code | 628 passed, 0 failed, 2 skipped |
 | Frontend lint and production build | Both pass |
 | Live requests and browser | Run against a throwaway in-memory MongoDB, through the real Vite server |
 
@@ -65,7 +65,7 @@ checked by lint, build and by hand in a browser. Production DNS, HTTPS and a rea
 
 ### Security audit: PASS
 
-A valid Tenant A **owner** token was sent to Tenant B on all 12 protected endpoints. Each one answered
+A valid Tenant A **owner** token was sent to Tenant B on all 12 protected endpoints that existed on 2026-12-26. Each one answered
 **403 `TENANT_MISMATCH`**:
 
 | Area | Requests refused |
@@ -80,7 +80,9 @@ A valid Tenant A **owner** token was sent to Tenant B on all 12 protected endpoi
 - **The middleware is what blocks it.** In a scratch copy with only the tenant check in
   [auth.js](../backend/src/middleware/auth.js) removed, 6 isolation tests failed. With it, all pass.
 
-To repeat: `cd backend && npm test -- tests/authRbac.test.js tests/userCrud.test.js tests/branding.test.js`
+Since then `routeProtection.test.js` repeats this request for every protected endpoint, including the five added later.
+
+To repeat: `cd backend && npm test -- tests/routeProtection.test.js tests/authRbac.test.js tests/userCrud.test.js tests/branding.test.js`
 
 ### Theme check: PASS
 
@@ -109,13 +111,14 @@ script that refuses a remote database. The full list is in [ENGINEERING_IMPROVEM
 | Permissions engine | AHEAD OF SCHEDULE | 7 permissions, stored per role and tenant, read on every request ([role.model.js](../backend/src/models/role.model.js), [auth.js](../backend/src/middleware/auth.js)) | |
 | Admin, Manager and Viewer roles | PARTIALLY COMPLETED | Built-in roles are **owner, admin, member**. `member` can only read users, which is close to a Viewer | Manager and Viewer do not exist: assigning either gives 400 |
 | Granular permissions | AHEAD OF SCHEDULE | Separate read, create, update and delete permissions for users; read and manage for roles; owner-only branding | |
-| Express middleware guarding routes | AHEAD OF SCHEDULE | `requirePermission()` on all 10 user, role and branding routes | |
+| Express middleware guarding routes | AHEAD OF SCHEDULE | `requirePermission()` on all 15 user, role, permission, invitation and branding routes. `routeProtection.test.js` fails if a route is left unprotected | |
 | Role Management UI | AHEAD OF SCHEDULE | [Roles.jsx](../frontend/src/pages/Roles.jsx) lists, creates, edits and deletes roles through the API | |
-| Admins invite users | NOT IMPLEMENTED | Admins create users directly and choose the first password | Invitation token, email and acceptance page |
+| Admins invite users | PARTIALLY COMPLETED | API to invite, list, revoke and accept. The token works once, expires after 72 hours, and only its hash is stored ([invitations.controller.js](../backend/src/controllers/invitations.controller.js)) | Sending the email, and the acceptance page in the frontend |
 | Admins assign custom roles | AHEAD OF SCHEDULE | Admins can assign any role whose permissions they hold; a stronger one gives 403 | |
 | Admins toggle feature flags | NOT IMPLEMENTED | | Everything |
 
-Evidence: `authRbac.test.js`, `userCrud.test.js`, `reliability.test.js`. Live: a custom `viewer` role could read users (200)
+Evidence: `authRbac.test.js`, `userCrud.test.js`, `reliability.test.js`, `routeProtection.test.js`, `roleApi.test.js`, and for
+invitations `invitations.test.js`, `invitationAccept.test.js`, `invitationRateLimit.test.js` and `invitationRoles.test.js`. Live: a custom `viewer` role could read users (200)
 but not create them (403), and lost access on its next request when the permission was removed.
 
 **RBAC scope:** kept to the basics above. No new RBAC features are planned beyond the missing Week 3 requirements.

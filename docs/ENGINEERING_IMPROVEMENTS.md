@@ -57,7 +57,7 @@ a non-local database, and registration stores the built-in roles. These remain:
 |---|---|---|
 | Companies registered before that fix still have no stored roles | Their role list is empty; permissions work through built-in defaults | A one-off data change, with separate approval |
 | A registered company has no `subscription` | No user limit applies to it | Set a default plan in Week 4 |
-| `test:unit` and `test:integration` miss 8 suites | `changePassword`, `customRoleAssignment`, `loginRateLimit`, `permissionEngine`, `permissionLists`, `reliability`, `rolePermissions` and `seedTarget` run only with `npm test`, which CI uses | Add them to the lists |
+| `test:unit` and `test:integration` miss 14 suites | `changePassword`, `customRoleAssignment`, the four `invitation*` suites, `loginRateLimit`, `permissionEngine`, `permissionLists`, `reliability`, `roleApi`, `rolePermissions`, `routeProtection` and `seedTarget` run only with `npm test`, which CI uses | Add them to the lists |
 | `removeTenantConnection()` is used only by tests | It also leaves the handle in Mongoose, unlike eviction | Reuse the eviction code, or remove it |
 | Login counters are kept in memory | They reset on restart and are not shared between servers | Shared store, only if several servers are used |
 
@@ -69,4 +69,4 @@ a non-local database, and registration stores the built-in roles. These remain:
 | Password rule | `validators.js`, `passwordRules.js` | The backend still decides; only the message could differ |
 | Sample tenant logos and colours | `seed.js`, `TenantAuthContext.jsx`, `tenantservice.js` | Fallback logo and portal links can go out of date |
 
-The two rate limiters are not duplicates: one counts requests to registration, the other only failed logins.
+The two rate limiters are not duplicates: one counts requests to registration and to accepting invitations, the other only failed logins.
