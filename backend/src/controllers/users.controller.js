@@ -52,7 +52,8 @@ async function listUsers(req, res) {
   const { limit, skip } = validatePagination(req.query);
   const User = getUserModel(req.db);
   const [items, total] = await Promise.all([
-    User.find().sort({ createdAt: -1 }).skip(skip).limit(limit),
+    // _id decides between users created at the same moment, so pages never overlap.
+    User.find().sort({ createdAt: -1, _id: -1 }).skip(skip).limit(limit),
     User.countDocuments(),
   ]);
   res.json({ success: true, data: items, meta: { total, limit, skip } });

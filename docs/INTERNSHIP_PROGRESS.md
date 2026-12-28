@@ -29,7 +29,7 @@ Audit date: 2026-12-26. Week 3 invitations and the test results updated 2026-12-
 
 | Check | Result |
 |---|---|
-| Full backend suite, current code | 628 passed, 0 failed, 2 skipped |
+| Full backend suite, current code | 645 passed, 0 failed, 2 skipped |
 | Frontend lint and production build | Both pass |
 | Live requests and browser | Run against a throwaway in-memory MongoDB, through the real Vite server |
 

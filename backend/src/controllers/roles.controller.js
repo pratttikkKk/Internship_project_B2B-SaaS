@@ -13,6 +13,7 @@ function assertCanGrantPermissions(actorPermissions, requestedPermissions) {
     throw new AppError(400, 'VALIDATION_ERROR', 'permissions must be an array');
   }
   for (const perm of requestedPermissions) {
+    if (typeof perm !== 'string') throw new AppError(400, 'VALIDATION_ERROR', 'Each permission must be a string');
     if (!ALL_PERMISSIONS.includes(perm)) {
       throw new AppError(400, 'VALIDATION_ERROR', `Unknown permission: ${perm}`);
     }
@@ -75,6 +76,8 @@ async function createRole(req, res) {
   if (typeof name !== 'string' || name.trim().length < 2 || name.trim().length > 50) {
     throw new AppError(400, 'VALIDATION_ERROR', 'Role name must be 2-50 characters');
   }
+  // Browsers resolve /api/roles/.. to /api/, so this role could never be opened or deleted.
+  if (name.trim() === '..') throw new AppError(400, 'VALIDATION_ERROR', 'Role name must not be ".."');
   if (BUILT_IN_ROLES.includes(name.trim().toLowerCase())) {
     throw new AppError(400, 'ROLE_RESERVED', 'This role name is reserved');
   }

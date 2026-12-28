@@ -137,9 +137,15 @@ async function seedTenant(tenantsCol, spec, passwordHash) {
     { upsert: true }
   );
 
-  // Tenants seeded before logos existed get the sample logo; a logo that is already set stays.
+  // Tenants seeded before logos existed get the sample logo. A logo that is already set stays, and a
+  // record changed since it was created is left alone: its owner may have removed the logo.
   await tenantsCol.updateOne(
-    { slug: spec.slug, branding: { $type: 'object' }, 'branding.logoUrl': { $exists: false } },
+    {
+      slug: spec.slug,
+      branding: { $type: 'object' },
+      'branding.logoUrl': { $exists: false },
+      $expr: { $eq: ['$createdAt', '$updatedAt'] },
+    },
     {
       $set: {
         "branding.logoUrl": spec.branding.logoUrl,
