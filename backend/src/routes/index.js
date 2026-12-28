@@ -45,8 +45,10 @@ router.get('/users/:id', tenantContext, authenticate, requirePermission('users.r
 router.patch('/users/:id', tenantContext, authenticate, requirePermission('users.update'), asyncHandler(users.updateUser));
 router.delete('/users/:id', tenantContext, authenticate, requirePermission('users.delete'), asyncHandler(users.deleteUser));
 
+router.get('/permissions', tenantContext, authenticate, requirePermission('roles.read'), roles.listPermissions);
 router.get('/roles', tenantContext, authenticate, requirePermission('roles.read'), asyncHandler(roles.listRoles));
 router.post('/roles', tenantContext, authenticate, requirePermission('roles.manage'), asyncHandler(roles.createRole));
+router.get('/roles/:name', tenantContext, authenticate, requirePermission('roles.read'), asyncHandler(roles.getRole));
 router.patch('/roles/:name', tenantContext, authenticate, requirePermission('roles.manage'), asyncHandler(roles.updateRole));
 router.delete('/roles/:name', tenantContext, authenticate, requirePermission('roles.manage'), asyncHandler(roles.deleteRole));
 

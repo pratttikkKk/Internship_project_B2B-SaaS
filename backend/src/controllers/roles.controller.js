@@ -1,6 +1,8 @@
 'use strict';
 const AppError = require('../utils/AppError');
-const { getRoleModel, ALL_PERMISSIONS, OWNER_ONLY_PERMISSIONS, BUILT_IN_ROLES } = require('../models/role.model');
+const {
+  getRoleModel, ALL_PERMISSIONS, PERMISSION_DESCRIPTIONS, OWNER_ONLY_PERMISSIONS, DEFAULT_ROLE_PERMISSIONS, BUILT_IN_ROLES,
+} = require('../models/role.model');
 const { getUserModel } = require('../models/user.model');
 const { withRoleLock } = require('../services/ownerLock');
 const { hasPermission, hasAllPermissions } = require('../services/permissionEngine');
@@ -44,10 +46,27 @@ function assertCoversRole(req, role, action) {
   }
 }
 
+function listPermissions(req, res) {
+  const data = ALL_PERMISSIONS.map((name) => ({
+    name,
+    description: PERMISSION_DESCRIPTIONS[name],
+    ownerOnly: OWNER_ONLY_PERMISSIONS.includes(name),
+  }));
+  res.json({ success: true, data });
+}
+
 async function listRoles(req, res) {
   const Role = getRoleModel(req.db);
   const roles = await Role.find().sort({ name: 1 });
   res.json({ success: true, data: roles });
+}
+
+async function getRole(req, res) {
+  const name = String(req.params.name || '').trim().toLowerCase();
+  const role = await getRoleModel(req.db).findOne({ name });
+  // Older tenants have no stored document for the built-in roles, but users hold them all the same.
+  if (!role && !BUILT_IN_ROLES.includes(name)) throw new AppError(404, 'ROLE_NOT_FOUND', 'Role not found');
+  res.json({ success: true, data: role || { name, permissions: DEFAULT_ROLE_PERMISSIONS[name], isSystem: true } });
 }
 
 async function createRole(req, res) {
@@ -109,4 +128,4 @@ async function deleteRole(req, res) {
   res.json({ success: true, data: { name: roleName } });
 }
 
-module.exports = { listRoles, createRole, updateRole, deleteRole };
+module.exports = { listPermissions, listRoles, getRole, createRole, updateRole, deleteRole };
