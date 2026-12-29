@@ -8,6 +8,7 @@ const { getUserModel } = require('../models/user.model');
 const { hashPassword } = require('../utils/password');
 const { tenantDbNameFor } = require('../utils/tenantNaming');
 const { getRoleModel, ensureDefaultRoles } = require('../models/role.model');
+const { getUsageEventModel } = require('../models/usage.model');
 
 /**
  * Company registration → dedicated tenant database.
@@ -43,6 +44,10 @@ const steps = {
     await Role.createCollection().catch((err) => { if (err.code !== NAMESPACE_EXISTS) throw err; });
     await Role.createIndexes();
     await ensureDefaultRoles(Role);
+    // Usage metering: create the events collection and its unique eventId index up front.
+    const UsageEvent = getUsageEventModel(conn);
+    await UsageEvent.createCollection().catch((err) => { if (err.code !== NAMESPACE_EXISTS) throw err; });
+    await UsageEvent.createIndexes();
   },
 
   async createOwner(conn, { name, email, password }) {

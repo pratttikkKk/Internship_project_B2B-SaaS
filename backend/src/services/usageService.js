@@ -12,7 +12,9 @@ const round1 = (n) => Math.round((n || 0) * 10) / 10;
  */
 async function recordEvent(conn, event) {
   try {
-    await getUsageEventModel(conn).create(event);
+    const Event = getUsageEventModel(conn);
+    await Event.init(); // resolves once the unique eventId index exists (cached after the first call)
+    await Event.create(event);
     return { recorded: true, duplicate: false };
   } catch (err) {
     if (err && err.code === 11000) return { recorded: false, duplicate: true };
