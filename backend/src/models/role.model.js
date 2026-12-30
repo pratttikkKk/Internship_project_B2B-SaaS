@@ -9,6 +9,7 @@ const ALL_PERMISSIONS = Object.freeze([
   'roles.read',
   'roles.manage',
   'branding.manage',
+  'usage.read',
 ]);
 
 /**
@@ -28,8 +29,9 @@ const DEFAULT_ROLE_PERMISSIONS = Object.freeze({
     'roles.read',
     'roles.manage',
     'branding.manage',
+    'usage.read',
   ],
-  admin: ['users.read', 'users.create', 'users.update', 'users.delete', 'roles.read'],
+  admin: ['users.read', 'users.create', 'users.update', 'users.delete', 'roles.read', 'usage.read'],
   member: ['users.read'],
 });
 

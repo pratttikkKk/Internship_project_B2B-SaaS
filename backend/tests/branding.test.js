@@ -59,7 +59,7 @@ describe('test environment safety', () => {
 describe('permission model', () => {
   test('owner defaults are an explicit list that includes branding.manage', () => {
     expect(DEFAULT_ROLE_PERMISSIONS.owner).toEqual([
-      'users.read', 'users.create', 'users.update', 'users.delete', 'roles.read', 'roles.manage', 'branding.manage',
+      'users.read', 'users.create', 'users.update', 'users.delete', 'roles.read', 'roles.manage', 'branding.manage', 'usage.read',
     ]);
     expect(DEFAULT_ROLE_PERMISSIONS.admin).not.toContain('branding.manage');
     expect(DEFAULT_ROLE_PERMISSIONS.member).not.toContain('branding.manage');

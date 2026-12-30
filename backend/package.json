@@ -13,7 +13,8 @@
     "db:check": "node scripts/db-check.js",
     "db:seed": "node scripts/seed.js",
     "db:copy": "node scripts/copy-to-atlas.js",
-    "db:grant-branding": "node scripts/grant-branding-permission.js"
+    "db:grant-branding": "node scripts/grant-branding-permission.js",
+    "db:grant-usage": "node scripts/grant-usage-permission.js"
   },
   "engines": {
     "node": ">=20"

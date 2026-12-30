@@ -11,6 +11,7 @@ const companies = require('../controllers/companies.controller');
 const auth = require('../controllers/auth.controller');
 const roles = require('../controllers/roles.controller');
 const branding = require('../controllers/branding.controller');
+const usage = require('../controllers/usage.controller');
 
 const router = express.Router();
 
@@ -56,5 +57,8 @@ router.get('/roles', tenantContext, authenticate, requirePermission('roles.read'
 router.post('/roles', tenantContext, authenticate, requirePermission('roles.manage'), asyncHandler(roles.createRole));
 router.patch('/roles/:name', tenantContext, authenticate, requirePermission('roles.manage'), asyncHandler(roles.updateRole));
 router.delete('/roles/:name', tenantContext, authenticate, requirePermission('roles.manage'), asyncHandler(roles.deleteRole));
+router.get('/usage', tenantContext, authenticate, requirePermission('usage.read'), asyncHandler(usage.getUsage));
+router.get('/usage/daily', tenantContext, authenticate, requirePermission('usage.read'), asyncHandler(usage.getUsageDaily));
+router.get('/usage/endpoints', tenantContext, authenticate, requirePermission('usage.read'), asyncHandler(usage.getUsageEndpoints));
 
 module.exports = router;
