@@ -2,7 +2,8 @@
 const AppError = require('../utils/AppError');
 const { verifyToken } = require('../utils/jwt');
 const { getUserModel } = require('../models/user.model');
-const { getRoleModel, DEFAULT_ROLE_PERMISSIONS } = require('../models/role.model');
+const { getRoleModel, getRolePermissions } = require('../models/role.model');
+const { hasPermission } = require('../services/permissionEngine');
 
 /**
  * Verifies Bearer JWT, binds it to the resolved tenant, and loads the user + permissions.
@@ -34,11 +35,7 @@ async function authenticate(req, res, next) {
       return next(new AppError(401, 'TOKEN_REVOKED', 'Your session has ended. Please sign in again.'));
     }
 
-    const Role = getRoleModel(req.db);
-    const roleDoc = await Role.findOne({ name: user.role });
-    const permissions = roleDoc
-      ? roleDoc.permissions
-      : (DEFAULT_ROLE_PERMISSIONS[user.role] || []);
+    const permissions = await getRolePermissions(getRoleModel(req.db), user.role);
 
     req.user = Object.freeze({
       id: String(user._id),
@@ -58,7 +55,7 @@ function requirePermission(permission) {
     if (!req.user) {
       return next(new AppError(401, 'AUTH_REQUIRED', 'Authentication is required'));
     }
-    if (!req.user.permissions.includes(permission)) {
+    if (!hasPermission(req.user.permissions, permission)) {
       return next(new AppError(403, 'FORBIDDEN', `Missing required permission: ${permission}`));
     }
     next();

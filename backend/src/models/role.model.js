@@ -9,6 +9,7 @@ const ALL_PERMISSIONS = Object.freeze([
   'roles.read',
   'roles.manage',
   'branding.manage',
+  'usage.read',
 ]);
 
 /**
@@ -28,8 +29,9 @@ const DEFAULT_ROLE_PERMISSIONS = Object.freeze({
     'roles.read',
     'roles.manage',
     'branding.manage',
+    'usage.read',
   ],
-  admin: ['users.read', 'users.create', 'users.update', 'users.delete', 'roles.read'],
+  admin: ['users.read', 'users.create', 'users.update', 'users.delete', 'roles.read', 'usage.read'],
   member: ['users.read'],
 });
 
@@ -73,9 +75,25 @@ async function getRolePermissions(Role, roleName) {
   return doc ? [...doc.permissions] : [...(DEFAULT_ROLE_PERMISSIONS[roleName] || [])];
 }
 
+/**
+ * Makes sure the built-in roles (owner, admin, member) exist in a tenant database.
+ * Idempotent and race-safe: only missing roles are inserted, existing ones are never overwritten.
+ */
+async function ensureDefaultRoles(Role) {
+  for (const [name, permissions] of Object.entries(DEFAULT_ROLE_PERMISSIONS)) {
+    await Role.updateOne(
+      { name },
+      { $setOnInsert: { permissions: [...permissions], isSystem: true } },
+      { upsert: true }
+    );
+  }
+  return Object.keys(DEFAULT_ROLE_PERMISSIONS);
+}
+
 module.exports = {
   getRoleModel,
   getRolePermissions,
+  ensureDefaultRoles,
   ALL_PERMISSIONS,
   OWNER_ONLY_PERMISSIONS,
   DEFAULT_ROLE_PERMISSIONS,

@@ -4,6 +4,7 @@ const config = require('./config/env');
 const routes = require('./routes');
 const cors = require('./middleware/cors');
 const { notFound, errorHandler } = require('./middleware/errorHandler');
+const { usageTracking } = require('./middleware/usageTracking');
 
 function createApp() {
   const app = express();
@@ -17,7 +18,7 @@ function createApp() {
     res.set('Cache-Control', 'no-store');
     next();
   });
-  app.use('/api', routes);
+  app.use('/api', usageTracking, routes);
   app.use(notFound);
   app.use(errorHandler);
   return app;

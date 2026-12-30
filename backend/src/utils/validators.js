@@ -3,7 +3,11 @@ const mongoose = require('mongoose');
 const AppError = require('./AppError');
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-const { USER_ROLES } = require('../models/user.model');
+/** A role name is 2-50 characters. Whether the role really exists is checked in the controller. */
+const roleNameProblem = (role) =>
+  typeof role === 'string' && role.trim().length >= 2 && role.trim().length <= 50
+    ? null
+    : 'role must be a name of 2-50 characters';
 
 const USER_FIELDS = new Set(['name', 'email', 'status', 'role', 'password']);
 const USER_UPDATE_FIELDS = USER_FIELDS;
@@ -27,9 +31,8 @@ function validateCreateUser(body) {
   if (status !== undefined && !['active', 'inactive'].includes(status)) {
     errors.push({ field: 'status', message: "status must be 'active' or 'inactive'" });
   }
-  if (body.role !== undefined && !USER_ROLES.includes(body.role)) {
-    errors.push({ field: 'role', message: `role must be one of: ${USER_ROLES.join(', ')}` });
-  }
+  const roleProblem = body.role === undefined ? null : roleNameProblem(body.role);
+  if (roleProblem) errors.push({ field: 'role', message: roleProblem });
   // The administrator sets the employee's initial password; it is hashed by the controller.
   const pwProblem = passwordProblem(body.password);
   if (pwProblem) errors.push({ field: 'password', message: pwProblem });
@@ -37,7 +40,7 @@ function validateCreateUser(body) {
 
   const out = { name: name.trim(), email: email.trim().toLowerCase(), password: body.password };
   if (status) out.status = status;
-  if (body.role !== undefined) out.role = body.role;
+  if (body.role !== undefined) out.role = body.role.trim().toLowerCase();
   return out;
 }
 
@@ -64,9 +67,8 @@ function validateUpdateUser(body) {
   if (status !== undefined && !['active', 'inactive'].includes(status)) {
     errors.push({ field: 'status', message: "status must be 'active' or 'inactive'" });
   }
-  if (role !== undefined && !USER_ROLES.includes(role)) {
-    errors.push({ field: 'role', message: `role must be one of: ${USER_ROLES.join(', ')}` });
-  }
+  const roleProblem = role === undefined ? null : roleNameProblem(role);
+  if (roleProblem) errors.push({ field: 'role', message: roleProblem });
   if (password !== undefined) {
     const pwProblem = passwordProblem(password);
     if (pwProblem) errors.push({ field: 'password', message: pwProblem });
@@ -77,7 +79,7 @@ function validateUpdateUser(body) {
   if (name !== undefined) out.name = name.trim();
   if (email !== undefined) out.email = email.trim().toLowerCase();
   if (status !== undefined) out.status = status;
-  if (role !== undefined) out.role = role;
+  if (role !== undefined) out.role = role.trim().toLowerCase();
   if (password !== undefined) out.password = password;
   return out;
 }

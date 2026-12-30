@@ -179,3 +179,11 @@ Base path `/api` (see [backend/docs/API.md](./backend/docs/API.md) for full deta
 | `POST` | `/api/roles` | Yes | `roles.manage` | Create custom tenant role |
 | `PATCH` | `/api/roles/:name` | Yes | `roles.manage` | Update custom role permissions |
 | `DELETE` | `/api/roles/:name` | Yes | `roles.manage` | Delete unused custom role |
+
+
+## Documentation
+
+- [Database Connection Manager](backend/docs/db-connection-manager.md): shared connection pool, tenant cache, tenant isolation
+- [RBAC: roles and permissions](backend/docs/rbac.md): permissions, default and custom roles, safety rules
+- [Database structure](backend/docs/DATABASE.md): master registry, users and roles collections
+- [API usage tracking and metering](backend/docs/usage.md): events, duplicate protection, usage API, usage.read

@@ -25,6 +25,10 @@ or the `X-Tenant-Slug` header (when `ALLOW_DEV_TENANT_HEADER=true`) also work.
 | PATCH | `/api/roles/:name` | yes | Bearer + `roles.manage` | Updates permissions `{ permissions }` on a custom role |
 | DELETE | `/api/roles/:name` | yes | Bearer + `roles.manage` | Deletes an unused custom role |
 
+| GET | `/api/usage?from=&to=` | yes | Bearer + `usage.read` | Request totals for the range (default: current month, UTC): total, success, clientErrors, serverErrors, avgDurationMs |
+| GET | `/api/usage/daily?from=&to=` | yes | Bearer + `usage.read` | Requests and errors per UTC day |
+| GET | `/api/usage/endpoints?from=&to=&limit=` | yes | Bearer + `usage.read` | Most used endpoints (method and route pattern), busiest first |
+
 ## Error codes
 | Status | Code | Meaning |
 |---|---|---|

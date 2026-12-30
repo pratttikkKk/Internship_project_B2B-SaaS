@@ -55,3 +55,10 @@ resolve to their real databases.
 Only the exact origins in `CORS_ORIGINS` get CORS headers. A wildcard (`*`) is never sent. In development,
 `CORS_ALLOW_LOCALHOST_TENANTS=true` also allows `http://<slug>.localhost:<FRONTEND_DEV_PORT>`, so that an
 unknown tenant gets a real 404 instead of a CORS failure. That option is forced off when `NODE_ENV=production`.
+
+
+## Documentation
+
+- [Database Connection Manager](docs/db-connection-manager.md): shared connection pool, tenant cache, tenant isolation
+- [RBAC: roles and permissions](docs/rbac.md): permissions, default and custom roles, safety rules
+- [Database structure](docs/DATABASE.md): master registry, users and roles collections
