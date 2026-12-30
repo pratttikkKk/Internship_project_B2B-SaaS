@@ -183,7 +183,7 @@ Base path `/api` (see [backend/docs/API.md](./backend/docs/API.md) for full deta
 
 ## Documentation
 
-- [Database Connection Manager](docs/db-connection-manager.md): shared connection pool, tenant cache, tenant isolation
-- [RBAC: roles and permissions](docs/rbac.md): permissions, default and custom roles, safety rules
-- [Database structure](docs/DATABASE.md): master registry, users and roles collections
-- [API usage tracking and metering](docs/usage.md): events, duplicate protection, usage API, usage.read
+- [Database Connection Manager](backend/docs/db-connection-manager.md): shared connection pool, tenant cache, tenant isolation
+- [RBAC: roles and permissions](backend/docs/rbac.md): permissions, default and custom roles, safety rules
+- [Database structure](backend/docs/DATABASE.md): master registry, users and roles collections
+- [API usage tracking and metering](backend/docs/usage.md): events, duplicate protection, usage API, usage.read
