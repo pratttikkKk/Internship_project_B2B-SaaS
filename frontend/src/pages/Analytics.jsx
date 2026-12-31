@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import DashboardLayout from "../components/DashboardLayout";
+import { DemoNotice } from "../components/DemoData";
 
 function Analytics() {
   const [period, setPeriod] = useState("Last 8 months");
@@ -69,7 +70,7 @@ function Analytics() {
               Analytics Overview
             </h1>
             <p style={{ color: "#817b91", margin: "7px 0 0" }}>
-              Understand platform performance and business growth.
+              Preview of the planned analytics features.
             </p>
           </div>
 
@@ -90,6 +91,10 @@ function Analytics() {
             <option>Last 12 months</option>
           </select>
         </div>
+
+        <DemoNotice>
+          Every figure on this page is a sample. Nothing here is measured from your company or from TenantOS.
+        </DemoNotice>
 
         {/* KPI Cards */}
         <div style={{
@@ -334,14 +339,6 @@ function Analytics() {
             ))}
           </div>
         </div>
-
-        <p style={{
-          color: "#9992a6",
-          fontSize: "12px",
-          marginTop: "20px",
-        }}>
-          Analytics figures are sample demonstration data, not live backend metrics.
-        </p>
       </div>
     </DashboardLayout>
   );

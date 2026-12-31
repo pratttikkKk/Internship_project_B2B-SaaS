@@ -1,7 +1,7 @@
 'use strict';
 const config = require('../config/env');
 const { getMasterConnection } = require('./masterConnection');
-const { isValidTenantDbName, isValidSlug } = require('../utils/tenantNaming');
+const { isValidTenantDbName, isValidSlug, isOwnTenantDbName } = require('../utils/tenantNaming');
 
 /**
  * Caches one Mongoose connection handle per tenant database.
@@ -13,7 +13,8 @@ const { isValidTenantDbName, isValidSlug } = require('../utils/tenantNaming');
  *  - The cache key is the dbName read from the master DB, never client input.
  *  - Each entry records the owning slug; a request for a dbName owned by a
  *    different slug throws instead of returning the other tenant's handle.
- *  - dbName must match tenant_<slug>, so system/master DBs can never be selected.
+ *  - dbName must be exactly tenant_<slug> of the same tenant, so neither system/master DBs nor
+ *    another tenant's DB can be selected, even if a master record was changed.
  */
 const cache = new Map(); // dbName -> { slug, conn, lastUsed }
 const stats = { created: 0, reused: 0 };
@@ -44,6 +45,10 @@ function getTenantConnection(tenant) {
     return existing.conn;
   }
 
+  if (!isOwnTenantDbName(tenant.slug, tenant.dbName)) {
+    throw new Error('Refusing to open tenant connection: dbName does not belong to this tenant');
+  }
+
   if (cache.size >= config.maxTenantConnections) evictLeastRecentlyUsed();
 
   const conn = getMasterConnection().useDb(tenant.dbName, { useCache: true });
@@ -52,13 +57,25 @@ function getTenantConnection(tenant) {
   return conn;
 }
 
-/** Drops the least recently used handle. Nothing to close: all handles share one pool. */
+/**
+ * Makes Mongoose forget a handle too; it keeps every useDb() handle and its models for the
+ * life of the base connection. removeDb() is not used because it marks the handle as closed,
+ * which would break requests that are still using it. Those keep their reference and finish.
+ */
+function releaseHandle(dbName, conn) {
+  const base = getMasterConnection();
+  if (base.relatedDbs?.[dbName] === conn) delete base.relatedDbs[dbName];
+  if (base.otherDbs) base.otherDbs = base.otherDbs.filter((db) => db !== conn);
+}
 
+/** Drops the least recently used handle. Nothing to close: all handles share one pool. */
 function evictLeastRecentlyUsed() {
   let oldestKey = null;
   let oldest = Infinity;
   for (const [k, v] of cache) if (v.lastUsed < oldest) { oldest = v.lastUsed; oldestKey = k; }
-  if (oldestKey) cache.delete(oldestKey); // useDb handles share the base pool; nothing to close
+  if (!oldestKey) return;
+  releaseHandle(oldestKey, cache.get(oldestKey).conn);
+  cache.delete(oldestKey);
 }
 
 /** Cache statistics: cached handles, handles created, and handles reused. */

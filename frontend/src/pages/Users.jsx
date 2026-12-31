@@ -1,31 +1,32 @@
 import React, { useCallback, useEffect, useState } from "react";
 import DashboardLayout from "../components/DashboardLayout";
+import ConfirmDialog from "../components/ConfirmDialog";
+import EditUserDialog from "../components/EditUserDialog";
 import { useTenantAuth } from "../context/TenantAuthContext";
-import { api } from "../services/api";
+import { api, errorText } from "../services/api";
+import { passwordProblem } from "../services/passwordRules";
 
-const EMPTY_NEW_USER = { name: "", email: "", password: "", status: "active" };
+const EMPTY_NEW_USER = { name: "", email: "", password: "", role: "member", status: "active" };
+const BUILT_IN_ROLES = ["owner", "admin", "member"];
+const PAGE_SIZE = 50;
 
-// Mirrors the backend rule (backend/src/utils/validators.js passwordProblem) so the
-// user sees the problem before submitting. The backend still validates every request.
-function initialPasswordProblem(pw) {
-  if (!pw) return "Initial password is required.";
-  if (pw.length < 12) return "Initial password must be at least 12 characters.";
-  if (pw.length > 128) return "Initial password must be at most 128 characters.";
-  const classes = [/[a-z]/, /[A-Z]/, /[0-9]/, /[^A-Za-z0-9]/].filter((re) => re.test(pw)).length;
-  if (classes < 3) {
-    return "Initial password must contain at least 3 of: lowercase, uppercase, digit, symbol.";
-  }
-  return "";
+function userErrorText(err, fallback) {
+  // The only unique field on a tenant user is email (backend returns 409 DUPLICATE).
+  if (err.code === "DUPLICATE") return "A user with this email already exists in this workspace.";
+  return errorText(err, fallback);
 }
 
 function Users() {
-  const { hostInfo, tenant, token, user: currentUser, hasPermission } = useTenantAuth();
+  const { hostInfo, tenant, token, user: currentUser, hasPermission, refreshUser } = useTenantAuth();
   const canCreate = hasPermission("users.create");
   const canUpdate = hasPermission("users.update");
   const canDelete = hasPermission("users.delete");
+  const canReadRoles = hasPermission("roles.read");
 
   const [users, setUsers] = useState([]);
   const [totalUsers, setTotalUsers] = useState(0);
+  const [page, setPage] = useState(0);
+  const [storedRoles, setStoredRoles] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -34,6 +35,10 @@ function Users() {
   const [statusFilter, setStatusFilter] = useState("All");
   const [showAddForm, setShowAddForm] = useState(false);
   const [selectedUser, setSelectedUser] = useState(null);
+  const [userToEdit, setUserToEdit] = useState(null);
+  const [userToDelete, setUserToDelete] = useState(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
   const [detailLoading, setDetailLoading] = useState(false);
   const [createError, setCreateError] = useState("");
   const [createSubmitting, setCreateSubmitting] = useState(false);
@@ -44,7 +49,11 @@ function Users() {
     setLoading(true);
     setError("");
     try {
-      const res = await api.listUsers(hostInfo, token, { limit: 100, skip: 0 });
+      const res = await api.listUsers(hostInfo, token, { limit: PAGE_SIZE, skip: page * PAGE_SIZE });
+      if (page > 0 && !res.data?.length) {
+        setPage(page - 1); // the last user on this page is gone
+        return;
+      }
       setUsers(res.data || []);
       setTotalUsers(res.meta?.total ?? (res.data?.length || 0));
     } catch (err) {
@@ -52,7 +61,21 @@ function Users() {
     } finally {
       setLoading(false);
     }
-  }, [hostInfo, token]);
+  }, [hostInfo, token, page]);
+
+  useEffect(() => {
+    if (!canReadRoles) return;
+    let active = true;
+    api
+      .listRoles(hostInfo, token)
+      .then((res) => {
+        if (active) setStoredRoles(res.data || []);
+      })
+      .catch(() => {}); // the built-in roles are still offered
+    return () => {
+      active = false;
+    };
+  }, [hostInfo, token, canReadRoles]);
 
   useEffect(() => {
     let cancelled = false;
@@ -75,14 +98,39 @@ function Users() {
     );
   });
 
+  const roleNames = [...new Set([...BUILT_IN_ROLES, ...storedRoles.map((r) => r.name), ...users.map((u) => u.role)])];
+
+  /**
+   * The backend's rule: you can act on a user, or give a role, only if you hold every permission
+   * of that role, and only owners and admins can act on owners. Hides buttons that would always
+   * be refused; for a role whose permissions are not known here, the backend decides.
+   */
+  function canActOnRole(roleName) {
+    if (roleName === "owner" && !BUILT_IN_ROLES.includes(currentUser?.role)) return false;
+    const role = storedRoles.find((r) => r.name === roleName);
+    return !role || role.permissions.every(hasPermission);
+  }
+  const assignableRoles = roleNames.filter(canActOnRole);
+
+  const pageCount = Math.max(1, Math.ceil(totalUsers / PAGE_SIZE));
+  const statNote = (text) => (pageCount > 1 ? "On this page" : text);
+
   const activeUsers = users.filter((u) => u.status === "active").length;
   const inactiveUsers = users.length - activeUsers;
   const adminUsers = users.filter((u) => u.role === "owner" || u.role === "admin").length;
 
+  /** Another administrator got there first: show the current list along with the message. */
+  async function reloadAfterConflict(err) {
+    if (err.code !== "USER_CHANGED" && err.code !== "USER_NOT_FOUND") return false;
+    await loadUsers();
+    setError(err.message);
+    return true;
+  }
+
   async function handleAddUser(e) {
     e.preventDefault();
     setCreateError("");
-    const pwProblem = initialPasswordProblem(newUser.password);
+    const pwProblem = passwordProblem(newUser.password);
     if (pwProblem) {
       setCreateError(pwProblem);
       return;
@@ -93,20 +141,15 @@ function Users() {
         name: newUser.name.trim(),
         email: newUser.email.trim(),
         password: newUser.password,
+        role: newUser.role,
         status: newUser.status,
       });
       setNewUser(EMPTY_NEW_USER);
       setShowAddForm(false);
-      await loadUsers();
+      if (page === 0) await loadUsers();
+      else setPage(0); // new users are listed first
     } catch (err) {
-      const detail = Array.isArray(err.details) && err.details.length
-        ? err.details.map((d) => `${d.field}: ${d.message}`).join(" | ")
-        : "";
-      // The only unique field on a tenant user is email (backend returns 409 DUPLICATE).
-      const message = err.code === "DUPLICATE"
-        ? "A user with this email already exists in this workspace."
-        : err.message;
-      setCreateError(detail || message || "Could not create user");
+      setCreateError(userErrorText(err, "Could not create user"));
     } finally {
       setCreateSubmitting(false);
     }
@@ -132,19 +175,48 @@ function Users() {
       setUsers((prev) => prev.map((u) => (u.id === targetUser.id ? res.data : u)));
       if (selectedUser?.id === targetUser.id) setSelectedUser(res.data);
     } catch (err) {
-      setError(err.message || "Failed to update user status");
+      if (!(await reloadAfterConflict(err))) setError(errorText(err, "Failed to update user status"));
     }
   }
 
-  async function handleDeleteUser(targetUser) {
+  async function handleSaveUser(changes) {
+    const targetUser = userToEdit;
+    try {
+      const res = await api.updateUser(hostInfo, token, targetUser.id, changes);
+      setUsers((prev) => prev.map((u) => (u.id === targetUser.id ? res.data : u)));
+      setUserToEdit(null);
+      // Shows the new name in the header.
+      if (targetUser.id === currentUser?.id) refreshUser().catch(() => {});
+      return "";
+    } catch (err) {
+      if (await reloadAfterConflict(err)) {
+        setUserToEdit(null);
+        return "";
+      }
+      return userErrorText(err, "Could not save the changes");
+    }
+  }
+
+  function askToDeleteUser(targetUser) {
     setError("");
+    setDeleteError("");
+    setUserToDelete(targetUser);
+  }
+
+  async function handleDeleteUser() {
+    const targetUser = userToDelete;
+    setDeleteError("");
+    setDeleting(true);
     try {
       await api.deleteUser(hostInfo, token, targetUser.id);
-      setUsers((prev) => prev.filter((u) => u.id !== targetUser.id));
-      setTotalUsers((c) => Math.max(0, c - 1));
       if (selectedUser?.id === targetUser.id) setSelectedUser(null);
+      setUserToDelete(null);
+      await loadUsers(); // also moves a user from the next page up into this one
     } catch (err) {
-      setError(err.message || "Failed to delete user");
+      if (await reloadAfterConflict(err)) setUserToDelete(null);
+      else setDeleteError(errorText(err, "Failed to delete user"));
+    } finally {
+      setDeleting(false);
     }
   }
 
@@ -218,9 +290,9 @@ function Users() {
         >
           {[
             ["Total Users", totalUsers, "Stored in tenant DB", "👥"],
-            ["Active Users", activeUsers, "Currently active", "✓"],
-            ["Inactive Users", inactiveUsers, "Disabled accounts", "⊘"],
-            ["Owners & Admins", adminUsers, "Elevated roles", "🛡️"],
+            ["Active Users", activeUsers, statNote("Currently active"), "✓"],
+            ["Inactive Users", inactiveUsers, statNote("Disabled accounts"), "⊘"],
+            ["Owners & Admins", adminUsers, statNote("Elevated roles"), "🛡️"],
           ].map((item, index) => (
             <div
               key={index}
@@ -315,6 +387,18 @@ function Users() {
                 />
 
                 <select
+                  aria-label="Role"
+                  value={newUser.role}
+                  onChange={(e) => setNewUser({ ...newUser, role: e.target.value })}
+                  style={{ padding: "12px", border: "1px solid #e4dcf8", borderRadius: "8px" }}
+                >
+                  {assignableRoles.map((role) => (
+                    <option key={role} value={role}>{role}</option>
+                  ))}
+                </select>
+
+                <select
+                  aria-label="Status"
                   value={newUser.status}
                   onChange={(e) => setNewUser({ ...newUser, status: e.target.value })}
                   style={{ padding: "12px", border: "1px solid #e4dcf8", borderRadius: "8px" }}
@@ -428,9 +512,9 @@ function Users() {
               style={{ padding: "12px", border: "1px solid #e4dcf8", borderRadius: "9px" }}
             >
               <option value="All">All Roles</option>
-              <option value="owner">owner</option>
-              <option value="admin">admin</option>
-              <option value="member">member</option>
+              {roleNames.map((role) => (
+                <option key={role} value={role}>{role}</option>
+              ))}
             </select>
 
             <select
@@ -443,6 +527,33 @@ function Users() {
               <option value="inactive">inactive</option>
             </select>
           </div>
+
+          {pageCount > 1 && (
+            <div style={{ display: "flex", alignItems: "center", gap: "12px", flexWrap: "wrap", marginBottom: "16px" }}>
+              {[["← Newer", page - 1, page === 0], ["Older →", page + 1, page + 1 >= pageCount]].map(([label, target, atEnd]) => (
+                <button
+                  key={label}
+                  type="button"
+                  disabled={loading || atEnd}
+                  onClick={() => setPage(target)}
+                  style={{
+                    border: "1px solid #e4dcf8",
+                    background: "white",
+                    color: "var(--tenant-primary)",
+                    padding: "7px 12px",
+                    borderRadius: "7px",
+                    cursor: loading || atEnd ? "not-allowed" : "pointer",
+                    opacity: loading || atEnd ? 0.5 : 1,
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
+              <span role="note" style={{ color: "#827b91", fontSize: "13px" }}>
+                Page {page + 1} of {pageCount} ({totalUsers} users, newest first). Search and filters cover this page only.
+              </span>
+            </div>
+          )}
 
           <table style={{ width: "100%", minWidth: "750px", borderCollapse: "collapse", textAlign: "left" }}>
             <thead>
@@ -508,7 +619,7 @@ function Users() {
                   </td>
 
                   <td style={{ padding: "16px 12px" }}>
-                    <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                    <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", minWidth: "175px" }}>
                       <button
                         onClick={() => handleViewUser(user.id)}
                         disabled={detailLoading}
@@ -523,7 +634,25 @@ function Users() {
                       >
                         View
                       </button>
-                      {canUpdate && user.id !== currentUser?.id && (
+                      {canUpdate && canActOnRole(user.role) && (
+                        <button
+                          onClick={() => {
+                            setError("");
+                            setUserToEdit(user);
+                          }}
+                          style={{
+                            border: "1px solid #e4dcf8",
+                            background: "white",
+                            color: "var(--tenant-primary)",
+                            padding: "7px 12px",
+                            borderRadius: "7px",
+                            cursor: "pointer",
+                          }}
+                        >
+                          Edit
+                        </button>
+                      )}
+                      {canUpdate && canActOnRole(user.role) && user.id !== currentUser?.id && (
                         <button
                           onClick={() => handleToggleStatus(user)}
                           style={{
@@ -539,9 +668,9 @@ function Users() {
                           {user.status === "active" ? "Deactivate" : "Activate"}
                         </button>
                       )}
-                      {canDelete && user.id !== currentUser?.id && (
+                      {canDelete && canActOnRole(user.role) && user.id !== currentUser?.id && (
                         <button
-                          onClick={() => handleDeleteUser(user)}
+                          onClick={() => askToDeleteUser(user)}
                           style={{
                             border: "1px solid #fecaca",
                             background: "#fef2f2",
@@ -570,6 +699,32 @@ function Users() {
             </tbody>
           </table>
         </div>
+
+        {userToEdit && (
+          <EditUserDialog
+            user={userToEdit}
+            isSelf={userToEdit.id === currentUser?.id}
+            roles={assignableRoles}
+            onSave={handleSaveUser}
+            onClose={() => setUserToEdit(null)}
+          />
+        )}
+
+        {userToDelete && (
+          <ConfirmDialog
+            title="Delete this user?"
+            confirmLabel="Delete user"
+            busyLabel="Deleting..."
+            busy={deleting}
+            error={deleteError}
+            onConfirm={handleDeleteUser}
+            onCancel={() => setUserToDelete(null)}
+          >
+            <strong>{userToDelete.name}</strong> ({userToDelete.email}) will be removed from{" "}
+            <strong>{tenant?.name}</strong> and signed out. This cannot be undone. To block access for now, use Deactivate
+            instead.
+          </ConfirmDialog>
+        )}
 
         {/* User Details Modal */}
         {selectedUser && (

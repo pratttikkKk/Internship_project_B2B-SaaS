@@ -135,10 +135,3 @@ export function buildTenantUrl(slug, path = "/") {
   }
   return `${cleanPath}?tenant=${encodeURIComponent(slug)}`;
 }
-
-export const DEMO_WORKSPACES = [
-  { slug: "acme", label: "ACME", name: "ACME Technologies", color: "#2563eb" },
-  { slug: "globex", label: "GLOBEX", name: "Globex Solutions", color: "#7c3aed" },
-  { slug: "company-a", label: "COMPANY A", name: "Company A", color: "#2563eb" },
-  { slug: "company-b", label: "COMPANY B", name: "Company B", color: "#dc2626" },
-];

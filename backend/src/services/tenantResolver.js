@@ -2,7 +2,7 @@
 const config = require('../config/env');
 const AppError = require('../utils/AppError');
 const { getTenantsCollection } = require('../db/masterConnection');
-const { isValidSlug, isValidTenantDbName } = require('../utils/tenantNaming');
+const { isValidSlug, isOwnTenantDbName } = require('../utils/tenantNaming');
 
 /**
  * Determine the tenant slug for a request.
@@ -65,7 +65,7 @@ async function resolveTenantBySlug(slug) {
   const doc = await getTenantsCollection().findOne({ slug });
   if (!doc) throw new AppError(404, 'TENANT_NOT_FOUND', 'Tenant not found');
   if (doc.status !== 'active') throw new AppError(403, 'TENANT_INACTIVE', 'Tenant is not active');
-  if (!isValidTenantDbName(doc.dbName)) {
+  if (!isOwnTenantDbName(doc.slug, doc.dbName)) {
     // Misconfigured master record: fail closed, do not leak the value.
     throw new AppError(500, 'TENANT_MISCONFIGURED', 'Tenant configuration is invalid');
   }

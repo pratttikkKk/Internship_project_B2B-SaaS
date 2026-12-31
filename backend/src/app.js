@@ -8,7 +8,7 @@ const { notFound, errorHandler } = require('./middleware/errorHandler');
 function createApp() {
   const app = express();
   app.disable('x-powered-by');
-  // Only trust X-Forwarded-Host/Proto when explicitly behind a trusted proxy.
+  // X-Forwarded-* headers count only when they come from an explicitly configured proxy (TRUST_PROXY).
   app.set('trust proxy', config.trustProxy);
   app.use(cors);
   app.use(express.json({ limit: '100kb' }));

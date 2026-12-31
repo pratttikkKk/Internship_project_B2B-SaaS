@@ -1,13 +1,14 @@
 import React, { useState } from "react";
 import DashboardLayout from "../components/DashboardLayout";
+import { DemoNotice } from "../components/DemoData";
 
 function Projects() {
   const [projects, setProjects] = useState([
     {
       id: "PRJ-001",
       name: "TenantOS Platform",
-      tenant: "ACME Technologies",
-      manager: "Rahul Sharma",
+      client: "Sample Client 1",
+      manager: "Sample Manager 1",
       status: "In Progress",
       progress: 78,
       startDate: "2026-10-01",
@@ -18,8 +19,8 @@ function Projects() {
     {
       id: "PRJ-002",
       name: "Cloud Migration",
-      tenant: "Globex Solutions",
-      manager: "Priya Reddy",
+      client: "Sample Client 2",
+      manager: "Sample Manager 2",
       status: "In Progress",
       progress: 55,
       startDate: "2026-09-15",
@@ -30,8 +31,8 @@ function Projects() {
     {
       id: "PRJ-003",
       name: "Analytics Dashboard",
-      tenant: "Innova Systems",
-      manager: "Arjun Kumar",
+      client: "Sample Client 3",
+      manager: "Sample Manager 3",
       status: "Completed",
       progress: 100,
       startDate: "2026-07-01",
@@ -42,8 +43,8 @@ function Projects() {
     {
       id: "PRJ-004",
       name: "Mobile Application",
-      tenant: "Vertex Digital",
-      manager: "Sneha Patel",
+      client: "Sample Client 4",
+      manager: "Sample Manager 4",
       status: "On Hold",
       progress: 30,
       startDate: "2026-11-01",
@@ -60,7 +61,7 @@ function Projects() {
 
   const [newProject, setNewProject] = useState({
     name: "",
-    tenant: "ACME Technologies",
+    client: "Sample Client 1",
     manager: "",
     status: "Planning",
     progress: 0,
@@ -74,7 +75,7 @@ function Projects() {
     const matchesSearch =
       project.name.toLowerCase().includes(search) ||
       project.id.toLowerCase().includes(search) ||
-      project.tenant.toLowerCase().includes(search);
+      project.client.toLowerCase().includes(search);
 
     const matchesStatus =
       statusFilter === "All" || project.status === statusFilter;
@@ -103,7 +104,7 @@ function Projects() {
     setProjects((current) => [...current, project]);
     setNewProject({
       name: "",
-      tenant: "ACME Technologies",
+      client: "Sample Client 1",
       manager: "",
       status: "Planning",
       progress: 0,
@@ -111,7 +112,6 @@ function Projects() {
       budget: "",
     });
     setShowAddForm(false);
-    alert("Project added successfully!");
   };
 
   const statusStyle = (status) => {
@@ -151,7 +151,7 @@ function Projects() {
               Project Management
             </h1>
             <p style={{ color: "#817b91", margin: "7px 0 0" }}>
-              Manage projects, track progress and monitor deadlines.
+              Preview of the planned project features.
             </p>
           </div>
 
@@ -167,9 +167,14 @@ function Projects() {
               cursor: "pointer"
             }}
           >
-            + Create Project
+            + Add Demo Project
           </button>
         </div>
+
+        <DemoNotice>
+          These projects are samples, not records of your company. Projects have no backend yet: anything you add
+          here is never saved and disappears when you leave this page.
+        </DemoNotice>
 
         {/* Statistics */}
         <div style={{
@@ -247,7 +252,7 @@ function Projects() {
             ...cardStyle,
             marginBottom: "22px"
           }}>
-            <h3 style={{ marginTop: 0 }}>Create New Project</h3>
+            <h3 style={{ marginTop: 0 }}>Add a Demo Project</h3>
 
             <div style={{
               display: "grid",
@@ -282,12 +287,12 @@ function Projects() {
               ))}
 
               <label style={{ fontSize: "13px", fontWeight: "bold" }}>
-                Tenant
+                Client
                 <select
-                  value={newProject.tenant}
+                  value={newProject.client}
                   onChange={(e) => setNewProject({
                     ...newProject,
-                    tenant: e.target.value
+                    client: e.target.value
                   })}
                   style={{
                     width: "100%",
@@ -297,10 +302,10 @@ function Projects() {
                     borderRadius: "9px"
                   }}
                 >
-                  <option>ACME Technologies</option>
-                  <option>Globex Solutions</option>
-                  <option>Innova Systems</option>
-                  <option>Vertex Digital</option>
+                  <option>Sample Client 1</option>
+                  <option>Sample Client 2</option>
+                  <option>Sample Client 3</option>
+                  <option>Sample Client 4</option>
                 </select>
               </label>
 
@@ -362,7 +367,7 @@ function Projects() {
                 borderRadius: "8px",
                 cursor: "pointer"
               }}>
-                Save Project
+                Add to Demo List
               </button>
 
               <button type="button"
@@ -398,7 +403,7 @@ function Projects() {
                 fontSize: "13px",
                 margin: "6px 0 0"
               }}>
-                Track and manage your workspace projects.
+                Sample projects for demonstration only.
               </p>
             </div>
 
@@ -450,7 +455,7 @@ function Projects() {
                   color: "#777087",
                   fontSize: "12px"
                 }}>
-                  {["PROJECT", "TENANT", "MANAGER", "PROGRESS", "STATUS", "ACTION"].map((heading) => (
+                  {["PROJECT", "CLIENT", "MANAGER", "PROGRESS", "STATUS", "ACTION"].map((heading) => (
                     <th key={heading} style={{
                       padding: "15px 12px"
                     }}>
@@ -480,7 +485,7 @@ function Projects() {
                       padding: "16px 12px",
                       fontSize: "13px"
                     }}>
-                      {project.tenant}
+                      {project.client}
                     </td>
 
                     <td style={{
@@ -615,7 +620,7 @@ function Projects() {
 
               {[
                 ["Project ID", selectedProject.id],
-                ["Tenant", selectedProject.tenant],
+                ["Client", selectedProject.client],
                 ["Manager", selectedProject.manager],
                 ["Status", selectedProject.status],
                 ["Progress", `${selectedProject.progress}%`],
@@ -654,16 +659,6 @@ function Projects() {
             </div>
           </div>
         )}
-
-        <p style={{
-          color: "#9992a6",
-          fontSize: "12px",
-          marginTop: "18px"
-        }}>
-          Project information shown here is sample demonstration data.
-          New projects are currently stored in page memory, not a backend.
-        </p>
-
       </div>
     </DashboardLayout>
   );

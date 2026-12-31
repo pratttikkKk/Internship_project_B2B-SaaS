@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from "react";
 import { Navigate } from "react-router-dom";
 import { useTenantAuth } from "../context/TenantAuthContext";
-import { api } from "../services/api";
-import { buildTenantUrl, DEMO_WORKSPACES } from "../services/tenantservice";
+import { api, errorText } from "../services/api";
+import { buildTenantUrl } from "../services/tenantservice";
 
 function Login() {
   const {
@@ -12,6 +12,7 @@ function Login() {
     tenantError,
     authLoading,
     isAuthenticated,
+    sessionNotice,
     login,
   } = useTenantAuth();
 
@@ -103,10 +104,7 @@ function Login() {
         password: "",
       });
     } catch (err) {
-      const detailMsg = Array.isArray(err.details) && err.details.length
-        ? err.details.map((d) => `${d.field}: ${d.message}`).join(" | ")
-        : "";
-      setRegError(detailMsg || err.message || "Registration failed");
+      setRegError(errorText(err, "Registration failed"));
     } finally {
       setRegSubmitting(false);
     }
@@ -258,17 +256,6 @@ function Login() {
           margin-bottom: 18px;
         }
 
-        .info-banner {
-          padding: 11px 14px;
-          border-radius: 10px;
-          background: #f5f3ff;
-          border: 1px solid #ddd6fe;
-          color: #4c27b8;
-          font-size: 12px;
-          line-height: 1.5;
-          margin-top: 16px;
-        }
-
         .login-logo {
           text-align: center;
           color: #17123d;
@@ -386,69 +373,12 @@ function Login() {
           margin-top: 10px;
         }
 
-        .tenant-switcher {
-          margin-top: 22px;
-          padding: 14px;
-          border-radius: 12px;
-          background: #faf9fd;
-          border: 1px solid #ece8f8;
-          text-align: center;
-        }
-
-        .tenant-switcher-label {
+        .home-link {
           display: block;
-          font-size: 12px;
+          margin-top: 22px;
+          text-align: center;
+          font-size: 13px;
           color: #6b6682;
-          margin-bottom: 10px;
-        }
-
-        .tenant-switcher-buttons {
-          display: flex;
-          justify-content: center;
-          gap: 8px;
-          flex-wrap: wrap;
-        }
-
-        .tenant-pill {
-          padding: 7px 12px;
-          border-radius: 999px;
-          border: 1px solid #dcd6f2;
-          background: #ffffff;
-          color: #39334f;
-          font-size: 12px;
-          font-weight: 600;
-          cursor: pointer;
-          text-decoration: none;
-        }
-
-        .tenant-pill.active {
-          color: #ffffff;
-          border-color: transparent;
-        }
-
-        .workspace-grid {
-          display: grid;
-          grid-template-columns: repeat(2, minmax(0, 1fr));
-          gap: 10px;
-          margin: 16px 0;
-        }
-
-        .workspace-card {
-          display: flex;
-          flex-direction: column;
-          gap: 4px;
-          padding: 12px;
-          border-radius: 12px;
-          border: 1px solid #e4ddff;
-          background: #faf9fd;
-          text-decoration: none;
-          color: #17123d;
-          transition: 0.15s ease;
-        }
-
-        .workspace-card:hover {
-          border-color: #7c3aed;
-          transform: translateY(-2px);
         }
 
         @media (max-width: 850px) {
@@ -509,7 +439,7 @@ function Login() {
               <div className="login-logo">
                 <span style={{ color: "#6338d6" }}>◈</span> TenantOS
               </div>
-              <h2>Select or Register Workspace</h2>
+              <h2>Open or Register a Workspace</h2>
               <p className="login-subtitle">
                 Visit a tenant subdomain (<code>&lt;slug&gt;.localhost:5173</code>) to sign in.
                 API Status:{" "}
@@ -518,20 +448,10 @@ function Login() {
                 </strong>
               </p>
 
-              <div className="workspace-grid">
-                {DEMO_WORKSPACES.map((ws) => (
-                  <a key={ws.slug} href={buildTenantUrl(ws.slug)} className="workspace-card">
-                    <strong style={{ color: ws.color, fontSize: "14px" }}>{ws.label}</strong>
-                    <span style={{ fontSize: "12px", color: "#4b4563" }}>{ws.name}</span>
-                    <code style={{ fontSize: "11px", color: "#6b6682" }}>{ws.slug}.localhost</code>
-                  </a>
-                ))}
-              </div>
-
               <form onSubmit={handleSlugJump} style={{ display: "flex", gap: "8px", marginTop: "12px" }}>
                 <input
                   className="login-input"
-                  placeholder="Enter workspace slug (e.g. acme)"
+                  placeholder="Enter workspace slug (e.g. your-company)"
                   value={customSlug}
                   onChange={(e) => setCustomSlug(e.target.value)}
                 />
@@ -578,7 +498,7 @@ function Login() {
                       id="reg-company"
                       className="login-input"
                       required
-                      placeholder="Acme Labs"
+                      placeholder="Your Company"
                       value={regForm.companyName}
                       onChange={(e) => setRegForm({ ...regForm, companyName: e.target.value })}
                     />
@@ -589,7 +509,7 @@ function Login() {
                       id="reg-slug"
                       className="login-input"
                       required
-                      placeholder="acme-labs (3-40 lowercase chars)"
+                      placeholder="your-company (3-40 lowercase chars)"
                       value={regForm.slug}
                       onChange={(e) => setRegForm({ ...regForm, slug: e.target.value })}
                     />
@@ -612,7 +532,7 @@ function Login() {
                       type="email"
                       className="login-input"
                       required
-                      placeholder="owner@acme-labs.com"
+                      placeholder="you@your-company.com"
                       value={regForm.adminEmail}
                       onChange={(e) => setRegForm({ ...regForm, adminEmail: e.target.value })}
                     />
@@ -642,16 +562,6 @@ function Login() {
                 </form>
               )}
 
-              {import.meta.env.DEV && (
-                <div className="info-banner">
-                  <strong>Development only: seeded demo accounts</strong>
-                  <br />
-                  <code>admin@acme.com</code> on <code>acme.localhost:5173</code> ·{" "}
-                  <code>admin@globex.com</code> on <code>globex.localhost:5173</code>
-                  <br />
-                  Use the password printed by <code>npm run db:seed</code> in the backend.
-                </div>
-              )}
             </>
           ) : tenantLoading ? (
             <div style={{ textAlign: "center", padding: "40px 10px", color: "#51466f" }}>
@@ -699,16 +609,6 @@ function Login() {
                 ← Go to TenantOS Platform Portal
               </a>
 
-              <div className="tenant-switcher">
-                <span className="tenant-switcher-label">Active Demo Subdomains</span>
-                <div className="tenant-switcher-buttons">
-                  {DEMO_WORKSPACES.map((ws) => (
-                    <a key={ws.slug} href={buildTenantUrl(ws.slug)} className="tenant-pill">
-                      {ws.label}
-                    </a>
-                  ))}
-                </div>
-              </div>
             </>
           ) : (
             <>
@@ -733,6 +633,23 @@ function Login() {
               <h2>{tenant.welcomeMessage}</h2>
               <p className="login-subtitle">{tenant.description}</p>
 
+              {sessionNotice && !loginError && (
+                <div
+                  role="status"
+                  style={{
+                    background: "#fffbeb",
+                    border: "1px solid #fcd34d",
+                    color: "#92400e",
+                    padding: "12px 14px",
+                    borderRadius: "10px",
+                    marginBottom: "16px",
+                    fontSize: "13px",
+                  }}
+                >
+                  {sessionNotice}
+                </div>
+              )}
+
               {loginError && (
                 <div className="error-banner" role="alert">
                   {loginError}
@@ -751,7 +668,7 @@ function Login() {
                     type="email"
                     autoComplete="username"
                     spellCheck={false}
-                    placeholder={`admin@${tenant.slug}.com`}
+                    placeholder="you@your-company.com"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     required
@@ -800,9 +717,6 @@ function Login() {
                     />
                     Remember me
                   </label>
-                  <span style={{ color: "#6b6682" }}>
-                    Plan: <strong style={{ textTransform: "capitalize" }}>{tenant.subscription?.plan || "standard"}</strong>
-                  </span>
                 </div>
 
                 <button
@@ -815,35 +729,9 @@ function Login() {
                 </button>
               </form>
 
-              {import.meta.env.DEV && (
-                <div className="info-banner">
-                  Development only: seeded owner for <strong>{tenant.slug}</strong> is{" "}
-                  <code>admin@{tenant.slug}.com</code>. Use the password printed by{" "}
-                  <code>npm run db:seed</code>.
-                </div>
-              )}
-
-              <div className="tenant-switcher">
-                <span className="tenant-switcher-label">Switch Tenant Subdomain</span>
-                <div className="tenant-switcher-buttons">
-                  <a href={buildTenantUrl(null)} className="tenant-pill">
-                    Platform Portal
-                  </a>
-                  {DEMO_WORKSPACES.map((ws) => {
-                    const isActive = ws.slug === tenant.slug;
-                    return (
-                      <a
-                        key={ws.slug}
-                        href={buildTenantUrl(ws.slug)}
-                        className={`tenant-pill ${isActive ? "active" : ""}`}
-                        style={isActive ? { background: ws.color } : undefined}
-                      >
-                        {ws.label}
-                      </a>
-                    );
-                  })}
-                </div>
-              </div>
+              <a href={buildTenantUrl(null)} className="home-link">
+                ← Go to the TenantOS home page
+              </a>
             </>
           )}
         </div>

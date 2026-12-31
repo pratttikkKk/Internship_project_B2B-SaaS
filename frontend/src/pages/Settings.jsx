@@ -1,7 +1,10 @@
 import React, { useState, useEffect } from "react";
 import DashboardLayout from "../components/DashboardLayout";
+import ChangePasswordForm from "../components/ChangePasswordForm";
 import { useTenantAuth } from "../context/TenantAuthContext";
 import { api } from "../services/api";
+import { DemoNotice } from "../components/DemoData";
+import { savedTheme, saveTheme } from "../services/theme";
 
 function Settings() {
   const { tenant, user } = useTenantAuth();
@@ -17,7 +20,7 @@ function Settings() {
 
   const [workspace, setWorkspace] = useState({
     name: tenant?.name || "TenantOS Workspace",
-    email: tenant?.companyDetails?.email || `support@${tenant?.slug || "tenantos"}.com`,
+    email: user?.workspace?.companyDetails?.email || "",
     timezone: "Asia/Kolkata",
     language: "English",
   });
@@ -38,34 +41,10 @@ function Settings() {
     weeklyReports: false,
   });
 
-  const [appearance, setAppearance] = useState(
-  localStorage.getItem("tenantos-theme") || "Light"
-);
+  const [appearance, setAppearance] = useState(savedTheme);
 
-useEffect(() => {
-  localStorage.setItem("tenantos-theme", appearance);
+  useEffect(() => saveTheme(appearance), [appearance]);
 
-  const applyTheme = (theme) => {
-    const selectedTheme =
-      theme === "System"
-        ? (window.matchMedia("(prefers-color-scheme: dark)").matches
-            ? "dark"
-            : "light")
-        : theme.toLowerCase();
-
-    document.documentElement.setAttribute("data-theme", selectedTheme);
-  };
-
-  applyTheme(appearance);
-
-  if (appearance === "System") {
-    const media = window.matchMedia("(prefers-color-scheme: dark)");
-    const handleChange = () => applyTheme("System");
-
-    media.addEventListener("change", handleChange);
-    return () => media.removeEventListener("change", handleChange);
-  }
-}, [appearance]);
   const [twoFactor, setTwoFactor] = useState(false);
 
   const tabs = [
@@ -103,9 +82,11 @@ useEffect(() => {
     boxShadow: "0 4px 16px rgba(40,20,90,0.04)",
   };
 
-  const handleSave = () => {
-    alert("Settings saved successfully!");
-  };
+  // Appearance is the only tab with something behind it (this browser's storage).
+  const isEditable = activeTab === "Appearance";
+  // Profile and Workspace show real, read-only data; these options are not connected to
+  // anything. (Changing the password, also under Security, is real and sits outside them.)
+  const isPreview = activeTab === "Notifications" || activeTab === "Security";
 
   const renderField = (label, value, onChange, type = "text") => (
     <label style={labelStyle}>
@@ -126,7 +107,7 @@ useEffect(() => {
           <div>
             <h3 style={{ marginTop: 0 }}>Profile Information</h3>
             <p style={{ color: "#898397", fontSize: "13px" }}>
-              Manage your personal account information.
+              Your account in this workspace. Read-only here: name and email are changed on the Users page. Phone numbers are not stored yet.
             </p>
 
             <div style={{
@@ -146,12 +127,12 @@ useEffect(() => {
                 fontSize: "23px",
                 fontWeight: "bold",
               }}>
-                AU
+                {profile.name.trim().charAt(0).toUpperCase()}
               </div>
               <div>
                 <strong style={{ color: "#21194b" }}>{profile.name}</strong>
-                <p style={{ color: "#898397", fontSize: "12px", margin: "5px 0" }}>
-                  Administrator Account
+                <p style={{ color: "#898397", fontSize: "12px", margin: "5px 0", textTransform: "capitalize" }}>
+                  {profile.role} account
                 </p>
               </div>
             </div>
@@ -182,7 +163,7 @@ useEffect(() => {
           <div>
             <h3 style={{ marginTop: 0 }}>Workspace Settings</h3>
             <p style={{ color: "#898397", fontSize: "13px" }}>
-              Configure your TenantOS workspace information.
+              Your workspace as stored in the master registry. Read-only here; time zone and language are not stored yet.
             </p>
 
             <div style={{
@@ -366,10 +347,7 @@ useEffect(() => {
       case "Security":
         return (
           <div>
-            <h3 style={{ marginTop: 0 }}>Security Settings</h3>
-            <p style={{ color: "#898397", fontSize: "13px" }}>
-              Manage your account security preferences.
-            </p>
+            <h3 style={{ marginTop: 0 }}>More Security Options</h3>
 
             <div style={{
               padding: "18px",
@@ -410,34 +388,8 @@ useEffect(() => {
                 fontSize: "11px",
                 fontWeight: "bold",
               }}>
-                {twoFactor ? "Enabled (Demo)" : "Not Enabled"}
+                {twoFactor ? "Enabled" : "Not available yet"}
               </span>
-            </div>
-
-            <div style={{
-              padding: "18px",
-              border: "1px solid #eeeaf8",
-              borderRadius: "12px",
-              marginTop: "15px",
-            }}>
-              <strong>Password & Account</strong>
-              <p style={{ color: "#898397", fontSize: "12px" }}>
-                Password management requires backend authentication.
-              </p>
-              <button
-                onClick={() => alert("Password management will be available after backend integration.")}
-                style={{
-                  background: "color-mix(in srgb, var(--tenant-primary) 12%, white)",
-                  color: "var(--tenant-primary)",
-                  border: "none",
-                  borderRadius: "8px",
-                  padding: "10px 14px",
-                  fontWeight: "bold",
-                  cursor: "pointer",
-                }}
-              >
-                Manage Password
-              </button>
             </div>
           </div>
         );
@@ -506,30 +458,20 @@ useEffect(() => {
 
           {/* Settings Content */}
           <div style={cardStyle}>
-            {renderContent()}
-
-            <div style={{
-              display: "flex",
-              justifyContent: "flex-end",
-              marginTop: "28px",
-              paddingTop: "20px",
-              borderTop: "1px solid #f0edf5",
-            }}>
-              <button
-                onClick={handleSave}
-                style={{
-                  background: "var(--tenant-primary)",
-                  color: "white",
-                  border: "none",
-                  borderRadius: "9px",
-                  padding: "12px 22px",
-                  fontWeight: "bold",
-                  cursor: "pointer",
-                }}
-              >
-                Save Changes
-              </button>
-            </div>
+            {activeTab === "Security" && <ChangePasswordForm />}
+            {isPreview && (
+              <DemoNotice>
+                These options are a preview. The backend does not support them yet, so they cannot be changed.
+              </DemoNotice>
+            )}
+            <fieldset disabled={!isEditable} style={{ border: "none", margin: 0, padding: 0, minWidth: 0 }}>
+              {renderContent()}
+            </fieldset>
+            {isEditable && (
+              <p style={{ color: "#898397", fontSize: "12px", marginTop: "20px" }}>
+                Your choice is saved in this browser as soon as you select it.
+              </p>
+            )}
           </div>
         </div>
 

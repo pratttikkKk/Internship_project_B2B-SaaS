@@ -28,4 +28,11 @@ async function verifyPassword(password, stored) {
   return crypto.timingSafeEqual(key, expected);
 }
 
-module.exports = { hashPassword, verifyPassword };
+/**
+ * Matches no password but costs the same to check as a real hash. Used when there is no
+ * account, so the response time does not reveal which emails exist.
+ */
+const UNMATCHABLE_HASH = ['scrypt', PARAMS.N, PARAMS.r, PARAMS.p,
+  crypto.randomBytes(16).toString('base64'), crypto.randomBytes(KEY_LEN).toString('base64')].join('$');
+
+module.exports = { hashPassword, verifyPassword, UNMATCHABLE_HASH };

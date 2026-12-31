@@ -1,16 +1,14 @@
 'use strict';
 const mongoose = require('mongoose');
 
-// Role names a user can hold. Custom roles are not assignable yet (separate RBAC issue).
-const USER_ROLES = Object.freeze(['owner', 'admin', 'member']);
-
 const userSchema = new mongoose.Schema(
   {
     name: { type: String, required: true, trim: true, minlength: 1, maxlength: 100 },
     email: { type: String, required: true, trim: true, lowercase: true, maxlength: 254 },
     status: { type: String, enum: ['active', 'inactive'], default: 'active' },
-    // Role names are plain strings so a later RBAC milestone can map them to permissions.
-    role: { type: String, enum: USER_ROLES, default: 'member' },
+    // A built-in role or a custom role of this tenant. Whether it exists is checked by the
+    // controller, because custom roles are stored in the tenant's own roles collection.
+    role: { type: String, trim: true, lowercase: true, minlength: 2, maxlength: 50, default: 'member' },
     // scrypt hash (see utils/password.js). Never selected or serialised by default.
     passwordHash: { type: String, select: false },
     // Raised on every password change; tokens carry the value they were issued under.
@@ -42,4 +40,4 @@ function getUserModel(conn) {
   return conn.models.User || conn.model('User', userSchema);
 }
 
-module.exports = { getUserModel, USER_ROLES };
+module.exports = { getUserModel };

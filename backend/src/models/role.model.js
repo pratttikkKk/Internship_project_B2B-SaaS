@@ -11,6 +11,17 @@ const ALL_PERMISSIONS = Object.freeze([
   'branding.manage',
 ]);
 
+/** What each permission allows, for people choosing permissions. One entry per ALL_PERMISSIONS. */
+const PERMISSION_DESCRIPTIONS = Object.freeze({
+  'users.read': 'List and view users',
+  'users.create': 'Create users',
+  'users.update': 'Edit users (name, email, status, role, password)',
+  'users.delete': 'Delete users',
+  'roles.read': 'List roles',
+  'roles.manage': 'Create, edit and delete custom roles',
+  'branding.manage': 'Change the workspace branding',
+});
+
 /**
  * Permissions only the built-in owner role may hold. They can never be granted to a
  * custom role, so "owner-only" stays true even once custom roles become assignable.
@@ -73,10 +84,27 @@ async function getRolePermissions(Role, roleName) {
   return doc ? [...doc.permissions] : [...(DEFAULT_ROLE_PERMISSIONS[roleName] || [])];
 }
 
+/**
+ * Makes sure the built-in roles (owner, admin, member) exist in a tenant database.
+ * Idempotent and race-safe: only missing roles are inserted, existing ones are never overwritten.
+ */
+async function ensureDefaultRoles(Role) {
+  for (const [name, permissions] of Object.entries(DEFAULT_ROLE_PERMISSIONS)) {
+    await Role.updateOne(
+      { name },
+      { $setOnInsert: { permissions: [...permissions], isSystem: true } },
+      { upsert: true }
+    );
+  }
+  return Object.keys(DEFAULT_ROLE_PERMISSIONS);
+}
+
 module.exports = {
   getRoleModel,
   getRolePermissions,
+  ensureDefaultRoles,
   ALL_PERMISSIONS,
+  PERMISSION_DESCRIPTIONS,
   OWNER_ONLY_PERMISSIONS,
   DEFAULT_ROLE_PERMISSIONS,
   BUILT_IN_ROLES,

@@ -1,6 +1,7 @@
 import React from "react";
 import { NavLink } from "react-router-dom";
 import { useTenantAuth } from "../context/TenantAuthContext";
+import { SHOW_SAMPLE_PAGES } from "../config/upcoming";
 
 function Sidebar() {
   const { tenant, hasPermission } = useTenantAuth();
@@ -10,8 +11,8 @@ function Sidebar() {
     { name: "Workspace", path: "/tenants", icon: "▣", show: true },
     { name: "Users", path: "/users", icon: "♙", show: hasPermission("users.read") },
     { name: "Roles & RBAC", path: "/roles", icon: "🛡", show: hasPermission("roles.read") },
-    { name: "Projects", path: "/projects", icon: "▤", show: true },
-    { name: "Analytics", path: "/analytics", icon: "▥", show: true },
+    { name: "Projects", path: "/projects", icon: "▤", show: SHOW_SAMPLE_PAGES },
+    { name: "Analytics", path: "/analytics", icon: "▥", show: SHOW_SAMPLE_PAGES },
     { name: "Settings", path: "/settings", icon: "⚙", show: true },
   ].filter((item) => item.show);
 
