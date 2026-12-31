@@ -37,7 +37,11 @@ router.get('/health', asyncHandler(async (req, res) => {
 router.post('/companies/register', registerLimiter, asyncHandler(companies.registerCompany));
 
 // Everything below requires a resolved, active tenant.
-router.get('/tenant', tenantContext, (req, res) => res.json({ success: true, data: req.tenant }));
+// Public, so only what a login page needs. Signed-in people get the plan and company details from /auth/me.
+router.get('/tenant', tenantContext, (req, res) => {
+  const { id, name, slug, status, branding } = req.tenant;
+  res.json({ success: true, data: { id, name, slug, status, branding } });
+});
 // Branding is read via GET /api/tenant; only owners (branding.manage) may change it.
 router.patch('/tenant/branding', tenantContext, authenticate, requirePermission('branding.manage'), asyncHandler(branding.updateBranding));
 // Failed logins are limited inside the controller, where the outcome is known.

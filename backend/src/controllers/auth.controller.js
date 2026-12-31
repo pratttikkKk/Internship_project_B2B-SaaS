@@ -67,7 +67,8 @@ async function login(req, res) {
 }
 
 function me(req, res) {
-  res.json({ success: true, data: req.user });
+  const { subscription, companyDetails } = req.tenant;
+  res.json({ success: true, data: { ...req.user, workspace: { subscription, companyDetails } } });
 }
 
 /**

@@ -115,7 +115,7 @@ export function TenantAuthProvider({ children }) {
       setTenantError({
         status: 400,
         code: "TENANT_INVALID",
-        message: "Nested subdomains are not allowed. Use a single subdomain like acme.localhost.",
+        message: "Nested subdomains are not allowed. Use a single subdomain like your-company.localhost.",
       });
       setTenantLoading(false);
       setAuthLoading(false);

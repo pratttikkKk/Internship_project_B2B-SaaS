@@ -32,8 +32,7 @@ function ProtectedRoute({ children, requiredPermission }) {
         >
           <h2 style={{ marginTop: 0, color: "#b91c1c" }}>Access Denied</h2>
           <p style={{ color: "#6b6682", fontSize: "14px", lineHeight: 1.6 }}>
-            Your current role does not include the required permission{" "}
-            <code>{requiredPermission}</code>. Contact your workspace owner to update role permissions.
+            You don't have access to this page. Ask your workspace owner to change your role.
           </p>
         </div>
       </DashboardLayout>

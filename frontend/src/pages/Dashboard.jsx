@@ -12,7 +12,6 @@ function Dashboard() {
   const [userCount, setUserCount] = useState(null);
   const [activeUserCount, setActiveUserCount] = useState(null);
   const [roleCount, setRoleCount] = useState(null);
-  const [revenuePeriod, setRevenuePeriod] = useState("Last 8 months");
 
   useEffect(() => {
     let active = true;
@@ -42,80 +41,11 @@ function Dashboard() {
       active = false;
     };
   }, [hostInfo, token, hasPermission]);
-  const revenueDatasets = {
-  "Last 30 days": [
-    { month: "Day 1", value: 35, amount: "$120" },
-    { month: "Day 5", value: 48, amount: "$180" },
-    { month: "Day 10", value: 42, amount: "$150" },
-    { month: "Day 15", value: 65, amount: "$240" },
-    { month: "Day 20", value: 58, amount: "$210" },
-    { month: "Day 25", value: 78, amount: "$290" },
-    { month: "Day 28", value: 70, amount: "$260" },
-    { month: "Day 30", value: 95, amount: "$350" }
-  ],
-
-  "Last 8 months": [
-    { month: "Jan", value: 35, amount: "$2.1k" },
-    { month: "Feb", value: 48, amount: "$2.6k" },
-    { month: "Mar", value: 42, amount: "$2.4k" },
-    { month: "Apr", value: 65, amount: "$3.0k" },
-    { month: "May", value: 58, amount: "$2.8k" },
-    { month: "Jun", value: 78, amount: "$3.8k" },
-    { month: "Jul", value: 70, amount: "$3.5k" },
-    { month: "Aug", value: 95, amount: "$4.6k" }
-  ],
-
-  "Last 12 months": [
-    { month: "Jan", value: 30, amount: "$1.8k" },
-    { month: "Feb", value: 38, amount: "$2.0k" },
-    { month: "Mar", value: 42, amount: "$2.2k" },
-    { month: "Apr", value: 48, amount: "$2.5k" },
-    { month: "May", value: 55, amount: "$2.8k" },
-    { month: "Jun", value: 60, amount: "$3.0k" },
-    { month: "Jul", value: 68, amount: "$3.3k" },
-    { month: "Aug", value: 72, amount: "$3.5k" },
-    { month: "Sep", value: 78, amount: "$3.8k" },
-    { month: "Oct", value: 84, amount: "$4.1k" },
-    { month: "Nov", value: 90, amount: "$4.4k" },
-    { month: "Dec", value: 95, amount: "$4.8k" }
-  ]
-};
-const selectedRevenue = revenueDatasets[revenuePeriod];
-
-const totalRevenue = selectedRevenue.reduce(
-  (total, item) =>
-    total +
-    Number(item.amount.replace(/[$k,]/g, "")) *
-    (item.amount.includes("k") ? 1000 : 1),
-  0
-);
-
-const monthlyAverage =
-  revenuePeriod === "Last 30 days"
-    ? totalRevenue
-    : totalRevenue / selectedRevenue.length;
-
-const formatRevenue = (amount) =>
-  "$" + amount.toLocaleString("en-US", {
-    maximumFractionDigits: 0
-  });
-
-  const maxUsers = tenant?.subscription?.maxUsers || null; // no value means no limit
+  const maxUsers = user?.workspace?.subscription?.maxUsers || null; // no value means no limit
   const capacityRatio = userCount !== null && maxUsers ? Math.min(100, Math.round((userCount / maxUsers) * 100)) : 0;
 
   return (
     <DashboardLayout>
-      <style>{`
-  .recent-activity-row {
-    transition: background 0.2s ease, transform 0.2s ease;
-    border-radius: 10px;
-  }
-
-  .recent-activity-row:hover {
-    background: #f8f6ff;
-    transform: translateX(5px);
-  }
-`}</style>
       <div className="dashboard-theme-content" style={{ color: "#171536" }}>
 
         {/* Welcome Banner */}
@@ -234,9 +164,8 @@ const formatRevenue = (amount) =>
 }}>
   {[
     { title: "Tenant Users", value: userCount !== null ? String(userCount) : "—", change: activeUserCount !== null ? `${activeUserCount} active` : "Live DB", icon: "👥", note: "In isolated tenant DB", color: "color-mix(in srgb, var(--tenant-primary) 14%, white)", trend: "●" },
-    { title: "Workspace Status", value: tenant?.status ? tenant.status.toUpperCase() : "ACTIVE", change: tenant?.slug || "", icon: "🏢", note: "Master DB resolved", color: "color-mix(in srgb, var(--tenant-primary) 14%, white)", trend: "✓" },
+    { title: "Workspace Status", value: tenant?.status ? tenant.status.toUpperCase() : "—", change: tenant?.slug || "", icon: "🏢", note: "Master DB resolved", color: "color-mix(in srgb, var(--tenant-primary) 14%, white)", trend: "✓" },
     { title: "Tenant Roles", value: roleCount !== null ? String(roleCount) : "—", change: user?.role || "member", icon: "🛡️", note: "RBAC roles configured", color: "color-mix(in srgb, var(--tenant-primary) 14%, white)", trend: "●" },
-    { title: "Monthly Revenue", value: "$24.8K", demo: true, icon: "💰", note: "Not your revenue", color: "color-mix(in srgb, var(--tenant-primary) 14%, white)", chart: [25, 35, 45, 40, 65, 75, 90] }
   ].map((item) => (
     <div key={item.title} style={{
       background: "#ffffff",
@@ -288,7 +217,7 @@ const formatRevenue = (amount) =>
         flexWrap: "wrap",
         gap: "7px"
       }}>
-        {item.demo ? <DemoBadge /> : <span style={{
+        <span style={{
           color: "#159b72",
           background: "#e7f8f1",
           padding: "5px 8px",
@@ -297,7 +226,7 @@ const formatRevenue = (amount) =>
           fontWeight: "bold"
         }}>
           {item.trend} {item.change}
-        </span>}
+        </span>
 
         <span style={{
           color: "#9691a5",
@@ -306,27 +235,6 @@ const formatRevenue = (amount) =>
           {item.note}
         </span>
       </div>
-      {item.chart && <div style={{
-  display: "flex",
-  alignItems: "end",
-  gap: "5px",
-  height: "35px",
-  marginTop: "17px"
-}}>
-  {item.chart.map((height, index) => (
-    <div
-      key={index}
-      style={{
-        flex: 1,
-        height: `${height}%`,
-        background: "var(--tenant-primary)",
-        opacity: 0.35 + index * 0.09,
-        borderRadius: "4px 4px 0 0",
-        transition: "all 0.25s ease"
-      }}
-    />
-  ))}
-</div>}
     </div>
   ))}
 </div>
@@ -334,187 +242,13 @@ const formatRevenue = (amount) =>
         {/* Main Dashboard Sections */}
 <div style={{
   display: "grid",
-  gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+  gridTemplateColumns: "minmax(0, 1fr)",
   gap: "20px",
-  width: "100%",
-  alignItems: "start"
+  width: "100%"
 }}>
-
-          {/* Analytics */}
-<div style={{
-  gridColumn: "1",
-  gridRow: "1",
-  background: "#ffffff",
-  padding: "22px",
-  borderRadius: "18px",
-  border: "1px solid #eeeaf8",
-  boxShadow: "0 5px 20px rgba(40,20,90,0.04)",
-  minWidth: 0
-}}>
-  <div style={{
-    display: "flex",
-    justifyContent: "space-between",
-    alignItems: "center",
-    flexWrap: "wrap",
-    gap: "12px"
-  }}>
-    <div>
-      <h3 style={{ margin: 0, color: "#21194b", fontSize: "18px" }}>
-        Revenue Analytics <DemoBadge />
-      </h3>
-      <p style={{ color: "#89839e", fontSize: "12px", marginTop: "6px" }}>
-        Sample figures. TenantOS does not record revenue yet.
-      </p>
-    </div>
-
-    <select 
-  value={revenuePeriod}
-  onChange={(e) => setRevenuePeriod(e.target.value)}
-  style={{
-      padding: "9px 12px",
-      border: "1px solid #e9e4f2",
-      borderRadius: "8px",
-      background: "#faf9fd",
-      color: "#51466f",
-      fontSize: "12px"
-    }}>
-      <option>Last 8 months</option>
-      <option>Last 30 days</option>
-      <option>Last 12 months</option>
-    </select>
-  </div>
-
-  <div style={{
-    display: "flex",
-    gap: "35px",
-    flexWrap: "wrap",
-    marginTop: "24px",
-    marginBottom: "24px"
-  }}>
-    <div>
-      <small style={{ color: "#89839e" }}>Total Revenue</small>
-      <h2 style={{
-        color: "#21194b",
-        fontSize: "28px",
-        margin: "6px 0"
-      }}>
-        {formatRevenue(totalRevenue)}
-      </h2>
-    </div>
-
-    <div>
-      <small style={{ color: "#89839e" }}>Monthly Average</small>
-      <h2 style={{
-        color: "#21194b",
-        fontSize: "28px",
-        margin: "6px 0"
-      }}>
-        {formatRevenue(monthlyAverage)}
-      </h2>
-      <span style={{ color: "#89839e", fontSize: "12px" }}>
-        {revenuePeriod === "Last 30 days"
-  ? "Across 30 days"
-  : revenuePeriod === "Last 8 months"
-    ? "Across 8 months"
-    : "Across 12 months"}
-      </span>
-    </div>
-  </div>
-
-  <div style={{
-    display: "flex",
-    alignItems: "center",
-    gap: "7px",
-    marginBottom: "15px"
-  }}>
-    <span style={{
-      width: "9px",
-      height: "9px",
-      borderRadius: "50%",
-      background: "var(--tenant-primary)"
-    }} />
-    <small style={{ color: "#77748c" }}>Sample monthly revenue</small>
-  </div>
-
-  <div style={{
-    height: "230px",
-    display: "flex",
-    alignItems: "stretch",
-    gap: "8px",
-    padding: "12px 4px 0",
-    background: "repeating-linear-gradient(to bottom, transparent 0px, transparent 49px, #f0edf7 50px)",
-    borderBottom: "1px solid #eeeaf8"
-  }}>
-    {revenueDatasets[revenuePeriod].map((item) => (
-      <div key={item.month} style={{
-        flex: 1,
-        minWidth: 0,
-        height: "100%",
-        display: "flex",
-        flexDirection: "column",
-        justifyContent: "flex-end",
-        alignItems: "center",
-        gap: "8px"
-      }}>
-        <small style={{
-          color: "#77718d",
-          fontSize: "10px",
-          fontWeight: "600"
-        }}>
-          {item.amount}
-        </small>
-
-        <div
-          title={`${item.month}: ${item.amount}`}
-          style={{
-            width: "100%",
-            maxWidth: "38px",
-            height: `${item.value}%`,
-            minHeight: "12px",
-            background: "linear-gradient(180deg, color-mix(in srgb, var(--tenant-primary) 55%, white) 0%, var(--tenant-primary) 100%)",
-            borderRadius: "7px 7px 2px 2px",
-            boxShadow: "0 4px 10px color-mix(in srgb, var(--tenant-primary) 20%, transparent)",
-            transition: "all 0.25s ease",
-            cursor: "pointer"
-          }}
-          onMouseEnter={(e) => {
-            e.currentTarget.style.filter = "brightness(1.12)";
-            e.currentTarget.style.transform = "scaleX(1.08)";
-          }}
-          onMouseLeave={(e) => {
-            e.currentTarget.style.filter = "brightness(1)";
-            e.currentTarget.style.transform = "scaleX(1)";
-          }}
-        />
-
-        <small style={{
-          color: "#89839e",
-          fontSize: "11px",
-          paddingBottom: "8px"
-        }}>
-          {item.month}
-        </small>
-      </div>
-    ))}
-  </div>
-
-  <div style={{
-    marginTop: "17px",
-    padding: "13px 15px",
-    borderRadius: "10px",
-    background: "#f7f4ff",
-    color: "var(--tenant-primary)",
-    fontSize: "12px",
-    lineHeight: 1.6
-  }}>
-    This chart only shows how revenue will look once it is connected to real data.
-  </div>
-</div>
 
           {/* Tenant Overview */}
 <div style={{
-  gridColumn: "2",
-  gridRow: "1",
   background: "#ffffff",
   padding: "22px",
   borderRadius: "18px",
@@ -543,9 +277,10 @@ const formatRevenue = (amount) =>
       padding: "7px 11px",
       borderRadius: "20px",
       fontSize: "11px",
-      fontWeight: "bold"
+      fontWeight: "bold",
+      textTransform: "capitalize"
     }}>
-      ● Active
+      ● {tenant?.status || "—"}
     </span>
   </div>
 
@@ -608,7 +343,7 @@ const formatRevenue = (amount) =>
       fontSize: "11px",
       textTransform: "capitalize"
     }}>
-      {tenant?.subscription?.plan || "Not specified"}
+      {user?.workspace?.subscription?.plan || "Not specified"}
     </strong>
   </div>
 
@@ -709,7 +444,7 @@ const formatRevenue = (amount) =>
     </p>
   </div>
 
-  <button
+  {hasPermission("branding.manage") && <button
     onClick={() => navigate("/tenants")}
     style={{
       width: "100%",
@@ -724,8 +459,8 @@ const formatRevenue = (amount) =>
       fontSize: "13px"
     }}
   >
-    Manage Tenant →
-  </button>
+    Workspace settings →
+  </button>}
 </div>
           {/* Quick Actions */}
 <div style={{
@@ -773,11 +508,14 @@ const formatRevenue = (amount) =>
 
   <div style={{
     display: "grid",
-    gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+    gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))",
     gap: "13px"
   }}>
     {[
-      ["👤", "Add New User", "Create a user account", "/users", "color-mix(in srgb, var(--tenant-primary) 12%, white)", "var(--tenant-primary)"],
+      // The form is on the Users page, which needs users.read as well.
+      ...(hasPermission("users.create") && hasPermission("users.read") ? [
+        ["👤", "Add New User", "Create a user account", "/users", "color-mix(in srgb, var(--tenant-primary) 12%, white)", "var(--tenant-primary)"],
+      ] : []),
       ...(SHOW_SAMPLE_PAGES ? [
         ["📁", "Projects", "Demo page, not saved", "/projects", "#e8f7ef", "#159b72"],
         ["📊", "View Analytics", "Demo page, sample data", "/analytics", "#e9f1ff", "#3478d4"],
@@ -999,236 +737,6 @@ const formatRevenue = (amount) =>
     * Illustrative project data.
   </p>
 </div>}
-</div>
-       {/* Recent Activity */}
-<div style={{
-  background: "#ffffff",
-  padding: "24px",
-  borderRadius: "18px",
-  border: "1px solid #eeeaf8",
-  boxShadow: "0 5px 20px rgba(40,20,90,0.04)",
-  marginTop: "22px",
-  width: "100%",
-  overflowX: "auto"
-}}>
-  <div style={{
-    display: "flex",
-    justifyContent: "space-between",
-    alignItems: "center",
-    flexWrap: "wrap",
-    gap: "12px",
-    marginBottom: "20px"
-  }}>
-    <div>
-      <h3 style={{
-        color: "#21194b",
-        margin: 0,
-        fontSize: "19px"
-      }}>
-        Recent Activity
-      </h3>
-      <p style={{
-        color: "#89839e",
-        fontSize: "12px",
-        margin: "6px 0 0"
-      }}>
-        Sample activity, not events from this workspace
-      </p>
-    </div>
-
-    <DemoBadge />
-  </div>
-
-  <table style={{
-    width: "100%",
-    minWidth: "620px",
-    borderCollapse: "collapse",
-    textAlign: "left"
-  }}>
-    <thead>
-      <tr style={{
-        background: "#f8f7fc",
-        color: "#89839e",
-        fontSize: "11px"
-      }}>
-        {["ACTIVITY", "USER", "DATE & TIME", "STATUS"].map((heading) => (
-          <th key={heading} style={{
-            padding: "14px 12px",
-            fontWeight: "700",
-            letterSpacing: "0.5px"
-          }}>
-            {heading}
-          </th>
-        ))}
-      </tr>
-    </thead>
-
-    <tbody>
-      {[
-        {
-          icon: "👤",
-          activity: "New user registered",
-          detail: "A new member joined the workspace",
-          user: "Alex Morgan",
-          initials: "AM",
-          time: "Today, 10:42 AM",
-          status: "Completed",
-          color: "#e9f0ff",
-          statusColor: "#159b72",
-          statusBg: "#e7f8f1"
-        },
-        {
-          icon: "📁",
-          activity: "Project created",
-          detail: "Website redesign project was added",
-          user: "Sarah Wilson",
-          initials: "SW",
-          time: "Today, 09:25 AM",
-          status: "Completed",
-          color: "#e9f8ef",
-          statusColor: "#159b72",
-          statusBg: "#e7f8f1"
-        },
-        {
-          icon: "🏢",
-          activity: "Tenant settings updated",
-          detail: "Workspace configuration was changed",
-          user: "David Lee",
-          initials: "DL",
-          time: "Yesterday, 04:15 PM",
-          status: "Updated",
-          color: "color-mix(in srgb, var(--tenant-primary) 12%, white)",
-          statusColor: "var(--tenant-primary)",
-          statusBg: "color-mix(in srgb, var(--tenant-primary) 12%, white)"
-        },
-        {
-          icon: "📊",
-          activity: "Analytics report generated",
-          detail: "Monthly performance report is ready",
-          user: "Emily Carter",
-          initials: "EC",
-          time: "Yesterday, 11:30 AM",
-          status: "Ready",
-          color: "#fff2df",
-          statusColor: "#c47a16",
-          statusBg: "#fff4e5"
-        }
-      ].map((item) => (
-        <tr
-  key={item.activity}
-  onMouseEnter={(e) => {
-    e.currentTarget.style.background = "color-mix(in srgb, var(--tenant-primary) 5%, white)";
-    e.currentTarget.style.transform = "translateX(5px)";
-    e.currentTarget.style.boxShadow = "0 4px 12px color-mix(in srgb, var(--tenant-primary) 12%, transparent)";
-  }}
-  onMouseLeave={(e) => {
-    e.currentTarget.style.background = "#ffffff";
-    e.currentTarget.style.transform = "translateX(0)";
-    e.currentTarget.style.boxShadow = "none";
-  }}
-  style={{
-    borderBottom: "1px solid #f0edf7",
-    transition: "all 0.25s ease"
-  }}
->
-          <td style={{ padding: "15px 12px" }}>
-            <div style={{
-              display: "flex",
-              alignItems: "center",
-              gap: "11px"
-            }}>
-              <div style={{
-                width: "38px",
-                height: "38px",
-                borderRadius: "11px",
-                background: item.color,
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                fontSize: "17px",
-                flexShrink: 0
-              }}>
-                {item.icon}
-              </div>
-              <div>
-                <strong style={{
-                  display: "block",
-                  color: "#29234e",
-                  fontSize: "12px"
-                }}>
-                  {item.activity}
-                </strong>
-                <small style={{
-                  color: "#9691a5",
-                  fontSize: "10px"
-                }}>
-                  {item.detail}
-                </small>
-              </div>
-            </div>
-          </td>
-
-          <td style={{
-            padding: "15px 12px",
-            color: "#514b69",
-            fontSize: "12px"
-          }}>
-            <div style={{
-              display: "flex",
-              alignItems: "center",
-              gap: "8px"
-            }}>
-              <span style={{
-                width: "30px",
-                height: "30px",
-                borderRadius: "50%",
-                background: "color-mix(in srgb, var(--tenant-primary) 12%, white)",
-                color: "var(--tenant-primary)",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                fontSize: "10px",
-                fontWeight: "700"
-              }}>
-                {item.initials}
-              </span>
-              {item.user}
-            </div>
-          </td>
-
-          <td style={{
-            padding: "15px 12px",
-            color: "#89839e",
-            fontSize: "11px",
-            whiteSpace: "nowrap"
-          }}>
-            {item.time}
-          </td>
-
-          <td style={{ padding: "15px 12px" }}>
-            <span style={{
-              background: item.statusBg,
-              color: item.statusColor,
-              padding: "6px 10px",
-              borderRadius: "20px",
-              fontSize: "10px",
-              fontWeight: "700"
-            }}>
-              ● {item.status}
-            </span>
-          </td>
-        </tr>
-      ))}
-    </tbody>
-  </table>
-
-  <p style={{
-    color: "#a19bad",
-    fontSize: "10px",
-    margin: "16px 0 0"
-  }}>
-    * Illustrative sample activity — live backend integration is not connected yet.
-  </p>
 </div>
 </div>
     </DashboardLayout>

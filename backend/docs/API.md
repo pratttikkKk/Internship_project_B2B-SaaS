@@ -11,10 +11,10 @@ or the `X-Tenant-Slug` header (when `ALLOW_DEV_TENANT_HEADER=true`) also work.
 |---|---|---|---|---|
 | GET | `/api/health` | no | Public | Pings the database: `200 {status:"ok",database:"connected"}`, or `503` if it does not answer within 2 seconds |
 | POST | `/api/companies/register` | no | Public (rate-limited) | Registers a company and provisions its database (`ALLOW_TENANT_PROVISIONING=true`) |
-| GET | `/api/tenant` | yes | Public (tenant-scoped) | Safe metadata for resolved tenant: id, name, slug, status, branding, companyDetails, subscription |
+| GET | `/api/tenant` | yes | Public (tenant-scoped) | What the login page needs: `{ id, name, slug, status, branding }`. The plan and company details are only in `/api/auth/me` |
 | PATCH | `/api/tenant/branding` | yes | Bearer + `branding.manage` | Owner-only update of `branding` (`primaryColor`, `logo`, `logoUrl`, `welcomeMessage`, `description`) |
 | POST | `/api/auth/login` | yes | Public (failed logins limited) | Authenticates user with `{ email, password }` and issues tenant-bound JWT |
-| GET | `/api/auth/me` | yes | Bearer JWT | Returns `{ id, name, email, role, permissions }` for the authenticated user |
+| GET | `/api/auth/me` | yes | Bearer JWT | Returns `{ id, name, email, role, permissions, workspace }` for the authenticated user. `workspace` is `{ subscription: { plan, maxUsers }, companyDetails }`; `subscription` is missing when the workspace has no plan |
 | POST | `/api/auth/password` | yes | Bearer JWT (no permission needed; wrong guesses limited) | Changes the caller's own password `{ currentPassword, newPassword }`. Ends all their sessions and returns a new `{ token }` for this one |
 | GET | `/api/users?limit=50&skip=0` | yes | Bearer + `users.read` | Lists the tenant's users (`limit` 1–100) |
 | POST | `/api/users` | yes | Bearer + `users.create` | Creates a user `{ name, email, password, role?, status? }` in the tenant's DB. `role` is `owner`, `admin`, `member` or a custom role of this tenant |

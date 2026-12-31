@@ -20,7 +20,7 @@ function Settings() {
 
   const [workspace, setWorkspace] = useState({
     name: tenant?.name || "TenantOS Workspace",
-    email: tenant?.companyDetails?.email || "",
+    email: user?.workspace?.companyDetails?.email || "",
     timezone: "Asia/Kolkata",
     language: "English",
   });
